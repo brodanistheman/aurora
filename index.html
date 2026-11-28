@@ -22,24 +22,19 @@
                 </div>
 
                 <div class="ChatHeaderActions">
-                    <button id="ProfileSettingsButton" type="button">
-                        Profile Settings
-                    </button>
-
-                    <button id="ChatSignOutButton" type="button">
-                        Sign Out
-                    </button>
+                    <button id="ProfileSettingsButton" type="button">Profile Settings</button>
+                    <button id="ChatSignOutButton" type="button">Sign Out</button>
                 </div>
             </header>
 
             <section class="ChatMain">
                 <div id="MessageList" class="MessageList" aria-live="polite">
-                    <p id="ChatStatus" class="ChatStatus">
-                        Loading Messages...
-                    </p>
+                    <p id="ChatStatus" class="ChatStatus">Loading Messages...</p>
 
                     <template id="MessageTemplate">
                         <article class="MessageItem">
+                            <img class="MessageAvatar" alt="" hidden>
+
                             <div class="MessageBody">
                                 <div class="MessageHeader">
                                     <span class="MessageAuthor"></span>
@@ -56,17 +51,9 @@
                                 <div class="MessageContent"></div>
 
                                 <div class="MessageActions">
-                                    <button type="button" data-action="reply">
-                                        Reply
-                                    </button>
-
-                                    <button type="button" data-action="edit">
-                                        Edit
-                                    </button>
-
-                                    <button type="button" data-action="delete">
-                                        Delete
-                                    </button>
+                                    <button type="button" data-action="reply">Reply</button>
+                                    <button type="button" data-action="edit">Edit</button>
+                                    <button type="button" data-action="delete">Delete</button>
                                 </div>
                             </div>
                         </article>
@@ -80,9 +67,7 @@
                             <p id="ReplyPreviewText"></p>
                         </div>
 
-                        <button id="CancelReplyButton" type="button" aria-label="Cancel Reply">
-                            ×
-                        </button>
+                        <button id="CancelReplyButton" type="button" aria-label="Cancel Reply">×</button>
                     </div>
 
                     <div class="ComposerControls">
@@ -130,9 +115,7 @@
 
                         <p id="SignInMessage" class="Message" aria-live="polite"></p>
 
-                        <button id="SignInButton" type="submit">
-                            Sign In
-                        </button>
+                        <button id="SignInButton" type="submit">Sign In</button>
                     </form>
 
                     <p class="AuthSwitch">
@@ -199,9 +182,7 @@
 
                         <p id="SignUpMessage" class="Message" aria-live="polite"></p>
 
-                        <button id="SignUpButton" type="submit">
-                            Create Account
-                        </button>
+                        <button id="SignUpButton" type="submit">Create Account</button>
                     </form>
 
                     <p class="AuthSwitch">
@@ -217,9 +198,7 @@
                             <p id="AuthenticatedMessage"></p>
                         </div>
 
-                        <button id="CloseProfileSettings" type="button" aria-label="Close Settings">
-                            ×
-                        </button>
+                        <button id="CloseProfileSettings" type="button" aria-label="Close Settings">×</button>
                     </div>
 
                     <div class="ProfileSection">
@@ -249,15 +228,11 @@
 
                             <p id="ProfileMessage" class="Message" aria-live="polite"></p>
 
-                            <button id="SaveProfileButton" type="submit">
-                                Save Changes
-                            </button>
+                            <button id="SaveProfileButton" type="submit">Save Changes</button>
                         </form>
                     </div>
 
-                    <button id="SignOutButton" type="button">
-                        Sign Out
-                    </button>
+                    <button id="SignOutButton" type="button">Sign Out</button>
                 </div>
             </div>
         </section>

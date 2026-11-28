@@ -197,6 +197,7 @@ async function MigrateUserProfile(User) {
             Transaction.set(ProfileRef, {
                 Username: Username,
                 DisplayName: UserData.DisplayName,
+                AvatarUrl: UserData.AvatarUrl || "",
                 CreatedAt: serverTimestamp(),
                 UpdatedAt: serverTimestamp()
             });
@@ -216,6 +217,7 @@ function GetProfileFallback(Uid) {
     return {
         Username: "Unknown",
         DisplayName: "Unknown User",
+        AvatarUrl: "",
         Uid: Uid
     };
 }
@@ -272,6 +274,7 @@ function UpdateMessageProfiles(Uid) {
     for (const Element of Elements) {
         const Author = Element.querySelector(".MessageAuthor");
         const Username = Element.querySelector(".MessageUsername");
+        const Avatar = Element.querySelector(".MessageAvatar");
 
         if (Author) {
             Author.textContent = Profile.DisplayName || Profile.Username || "Unknown User";
@@ -281,6 +284,21 @@ function UpdateMessageProfiles(Uid) {
             Username.textContent = Profile.Username
                 ? `@${Profile.Username}`
                 : "";
+        }
+
+        if (Avatar) {
+            Avatar.onerror = () => {
+                Avatar.hidden = true;
+                Avatar.removeAttribute("src");
+            };
+
+            if (Profile.AvatarUrl) {
+                Avatar.src = Profile.AvatarUrl;
+                Avatar.hidden = false;
+            } else {
+                Avatar.hidden = true;
+                Avatar.removeAttribute("src");
+            }
         }
     }
 }
@@ -357,6 +375,7 @@ function UpdateMessageElement(MessageId, Element, Data) {
 
     const Author = Element.querySelector(".MessageAuthor");
     const Username = Element.querySelector(".MessageUsername");
+    const Avatar = Element.querySelector(".MessageAvatar");
     const Timestamp = Element.querySelector(".MessageTimestamp");
     const Edited = Element.querySelector(".MessageEdited");
     const Reply = Element.querySelector(".MessageReply");
@@ -367,6 +386,19 @@ function UpdateMessageElement(MessageId, Element, Data) {
 
     Author.textContent = Profile.DisplayName || Profile.Username || "Unknown User";
     Username.textContent = Profile.Username ? `@${Profile.Username}` : "";
+
+    Avatar.onerror = () => {
+        Avatar.hidden = true;
+        Avatar.removeAttribute("src");
+    };
+
+    if (Profile.AvatarUrl) {
+        Avatar.src = Profile.AvatarUrl;
+        Avatar.hidden = false;
+    } else {
+        Avatar.hidden = true;
+        Avatar.removeAttribute("src");
+    }
 
     Timestamp.textContent = FormatMessageTimestamp(Data);
     Edited.textContent = Data.UpdatedAt ? "(Edited)" : "";
@@ -538,8 +570,8 @@ function StartChat() {
                 MessageList.scrollTop = MessageList.scrollHeight;
             }
         },
-        () => {
-            UpdateChatStatus("Unable To Load Messages. Please Refresh The Page.");
+        (Error) => {
+            UpdateChatStatus(`Unable To Load Messages: ${Error.code || Error.message}`);
         }
     );
 }
@@ -603,7 +635,7 @@ async function LoadOlderMessages() {
         MessageList.scrollTop =
             PreviousTop + (MessageList.scrollHeight - PreviousHeight);
     } catch (Error) {
-        UpdateChatStatus("Unable To Load Older Messages.");
+        UpdateChatStatus(`Unable To Load Older Messages: ${Error.code || Error.message}`);
     } finally {
         IsLoadingOlderMessages = false;
     }
@@ -644,23 +676,36 @@ async function SendMessage(Event) {
     SetButtonState(SendMessageButton, true, "Sending...");
 
     try {
-        await addDoc(collection(Db, "Messages"), {
+        const MessageData = {
             Uid: CurrentUser.uid,
             Content: Content,
-            Type: "Text",
             CreatedAt: serverTimestamp(),
             UpdatedAt: null,
             ReplyTo: CurrentReplyTo
-        });
+        };
+
+        const MessageReference = await addDoc(
+            collection(Db, "Messages"),
+            MessageData
+        );
 
         MessageInput.value = "";
         MessageInput.style.height = "36px";
 
         ClearReply();
         UpdateChatStatus("");
+
+        const SavedSnapshot = await getDoc(MessageReference);
+
+        if (SavedSnapshot.exists()) {
+            UpsertMessage(SavedSnapshot.id, SavedSnapshot.data());
+        }
+
         MessageList.scrollTop = MessageList.scrollHeight;
     } catch (Error) {
-        UpdateChatStatus("Unable To Send Your Message. Please Try Again.");
+        UpdateChatStatus(
+            `Unable To Send Message: ${Error.code || Error.message}`
+        );
     } finally {
         IsSendingMessage = false;
         SetButtonState(SendMessageButton, false, "Send");
@@ -699,7 +744,7 @@ async function EditMessage(MessageId) {
             UpdatedAt: serverTimestamp()
         });
     } catch (Error) {
-        UpdateChatStatus("Unable To Edit Your Message.");
+        UpdateChatStatus(`Unable To Edit Message: ${Error.code || Error.message}`);
     }
 }
 
@@ -720,7 +765,7 @@ async function DeleteMessage(MessageId) {
         RemoveMessage(MessageId);
         UpdateChatStatus("");
     } catch (Error) {
-        UpdateChatStatus("Unable To Delete This Message. Please Try Again.");
+        UpdateChatStatus(`Unable To Delete Message: ${Error.code || Error.message}`);
     }
 }
 
@@ -744,9 +789,9 @@ async function LoadAuthenticatedUser(User) {
 
         const ProfileData = ProfileSnapshot.data();
 
-        await updateDoc(UserRef, {
+        updateDoc(UserRef, {
             LastActive: serverTimestamp()
-        });
+        }).catch(() => {});
 
         ProfileUsername.value = ProfileData.Username || "";
         ProfileDisplayName.value = ProfileData.DisplayName || "";
@@ -763,7 +808,7 @@ async function LoadAuthenticatedUser(User) {
 
         StartChat();
     } catch (Error) {
-        AuthenticatedMessage.textContent = "Unable To Load Your Account Profile.";
+        AuthenticatedMessage.textContent = GetUsernameErrorMessage(Error);
         ShowView("Authenticated");
         AuthContainer.hidden = false;
     }
@@ -849,6 +894,7 @@ SignUpForm.addEventListener("submit", async (Event) => {
             Transaction.set(ProfileRef, {
                 Username: Username,
                 DisplayName: DisplayName,
+                AvatarUrl: "",
                 CreatedAt: serverTimestamp(),
                 UpdatedAt: serverTimestamp()
             });
@@ -992,7 +1038,10 @@ ProfileForm.addEventListener("submit", async (Event) => {
             });
         });
 
+        const ExistingProfile = ProfileCache.get(User.uid) || {};
+
         const UpdatedProfile = {
+            ...ExistingProfile,
             Username: Username,
             DisplayName: DisplayName,
             Uid: User.uid
@@ -1016,7 +1065,7 @@ async function SignOutUser() {
     try {
         await signOut(Auth);
     } catch (Error) {
-        UpdateChatStatus("Unable To Sign Out. Please Try Again.");
+        UpdateChatStatus(`Unable To Sign Out: ${Error.code || Error.message}`);
     }
 }
 

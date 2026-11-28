@@ -155,6 +155,15 @@ button:disabled {
     padding: 12px 0;
 }
 
+.MessageAvatar {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #171717;
+}
+
 .MessageBody {
     flex: 1;
     min-width: 0;
