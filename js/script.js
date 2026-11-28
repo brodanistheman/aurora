@@ -1,4 +1,3 @@
-
 import { Auth, Db } from "./firebase.js";
 
 import {
@@ -68,37 +67,14 @@ const ShowSignIn = document.getElementById("ShowSignIn");
 
 const ProfileUsername = document.getElementById("ProfileUsername");
 const ProfileDisplayName = document.getElementById("ProfileDisplayName");
-const ProfileAvatarFile = document.getElementById("ProfileAvatarFile");
-const ProfileAvatarPreview = document.getElementById("ProfileAvatarPreview");
-
-const AvatarCropModal = document.getElementById("AvatarCropModal");
-const AvatarCropViewport = AvatarCropModal.querySelector(".AvatarCropViewport");
-const AvatarCropImageElement = AvatarCropModal.querySelector(".AvatarCropImage");
-const AvatarCropZoom = AvatarCropModal.querySelector("#AvatarCropZoom");
-const AvatarCropClose = AvatarCropModal.querySelector(".AvatarCropClose");
-const AvatarCropCancel = AvatarCropModal.querySelector(".AvatarCropCancel");
-const AvatarCropSave = AvatarCropModal.querySelector(".AvatarCropSave");
 
 const MediaWorkerUrl = "https://aurora-media.4dapple.workers.dev";
 
-const MaximumAvatarSize = 5 * 1024 * 1024;
-const MaximumImageSize = 15 * 1024 * 1024;
 const MaximumVideoSize = 15 * 1024 * 1024;
 const MaximumAttachments = 4;
 const MessagePageSize = 30;
 
-const AllowedAvatarTypes = {
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/webp": "webp",
-    "image/gif": "gif"
-};
-
-const AllowedAttachmentTypes = new Set([
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "image/gif",
+const AllowedVideoTypes = new Set([
     "video/mp4",
     "video/webm",
     "video/quicktime"
@@ -106,22 +82,6 @@ const AllowedAttachmentTypes = new Set([
 
 let SignUpInProgress = false;
 let CurrentUser = null;
-let CurrentAvatarUrl = null;
-let SelectedAvatarFile = null;
-let AvatarPreviewUrl = null;
-let AvatarCropImage = null;
-let AvatarCropObjectUrl = null;
-let AvatarCropBaseScale = 1;
-let AvatarCropScale = 1;
-let AvatarCropOffsetX = 0;
-let AvatarCropOffsetY = 0;
-let AvatarCropDragging = false;
-let AvatarCropPointerX = 0;
-let AvatarCropPointerY = 0;
-let AvatarCropStartX = 0;
-let AvatarCropStartY = 0;
-let SelectedAvatarBlob = null;
-
 let SelectedAttachments = [];
 let CurrentReplyTo = null;
 let IsSendingMessage = false;
@@ -190,10 +150,6 @@ function GetUsernameErrorMessage(Error) {
         return "Your Profile Could Not Be Found.";
     }
 
-    if (Error.message === "AvatarUploadFailed") {
-        return "Unable To Upload Your Avatar. Please Try Again.";
-    }
-
     return "Unable To Save Your Profile. Please Try Again.";
 }
 
@@ -209,160 +165,9 @@ function ValidateProfile(Username, DisplayName) {
     return null;
 }
 
-function UpdateAvatarPreview(Url) {
-    if (AvatarPreviewUrl) {
-        URL.revokeObjectURL(AvatarPreviewUrl);
-        AvatarPreviewUrl = null;
-    }
-
-    if (Url) {
-        ProfileAvatarPreview.src = Url;
-        ProfileAvatarPreview.hidden = false;
-    } else {
-        ProfileAvatarPreview.removeAttribute("src");
-        ProfileAvatarPreview.hidden = true;
-    }
-}
-
-function SetAvatarPreviewFromFile(File) {
-    if (AvatarPreviewUrl) {
-        URL.revokeObjectURL(AvatarPreviewUrl);
-    }
-
-    AvatarPreviewUrl = URL.createObjectURL(File);
-    ProfileAvatarPreview.src = AvatarPreviewUrl;
-    ProfileAvatarPreview.hidden = false;
-}
-
-function UpdateAvatarCropPosition() {
-    if (!AvatarCropImage) return;
-
-    const Width = AvatarCropImage.naturalWidth * AvatarCropBaseScale * AvatarCropScale;
-    const Height = AvatarCropImage.naturalHeight * AvatarCropBaseScale * AvatarCropScale;
-    const Size = AvatarCropViewport.clientWidth;
-
-    AvatarCropOffsetX = Math.min(
-        (Width - Size) / 2,
-        Math.max((Size - Width) / 2, AvatarCropOffsetX)
-    );
-
-    AvatarCropOffsetY = Math.min(
-        (Height - Size) / 2,
-        Math.max((Size - Height) / 2, AvatarCropOffsetY)
-    );
-
-    AvatarCropImageElement.style.width = `${Width}px`;
-    AvatarCropImageElement.style.height = `${Height}px`;
-    AvatarCropImageElement.style.left = `calc(50% - ${Width / 2}px + ${AvatarCropOffsetX}px)`;
-    AvatarCropImageElement.style.top = `calc(50% - ${Height / 2}px + ${AvatarCropOffsetY}px)`;
-}
-
-function CloseAvatarCrop() {
-    AvatarCropModal.hidden = true;
-    AvatarCropDragging = false;
-
-    if (AvatarCropObjectUrl) {
-        URL.revokeObjectURL(AvatarCropObjectUrl);
-        AvatarCropObjectUrl = null;
-    }
-
-    AvatarCropImage = null;
-    ProfileAvatarFile.value = "";
-}
-
-function OpenAvatarCrop(File) {
-    if (AvatarCropObjectUrl) {
-        URL.revokeObjectURL(AvatarCropObjectUrl);
-    }
-
-    AvatarCropObjectUrl = URL.createObjectURL(File);
-
-    const AvatarImage = new window.Image();
-
-    AvatarImage.onload = () => {
-        AvatarCropImage = AvatarImage;
-        AvatarCropModal.hidden = false;
-
-        AvatarCropBaseScale = Math.max(
-            AvatarCropViewport.clientWidth / AvatarImage.naturalWidth,
-            AvatarCropViewport.clientHeight / AvatarImage.naturalHeight
-        );
-
-        AvatarCropScale = 1;
-        AvatarCropOffsetX = 0;
-        AvatarCropOffsetY = 0;
-        AvatarCropZoom.value = "1";
-        AvatarCropImageElement.src = AvatarCropObjectUrl;
-
-        UpdateAvatarCropPosition();
-    };
-
-    AvatarImage.onerror = () => {
-        ProfileMessage.textContent = "This Image Could Not Be Opened.";
-        CloseAvatarCrop();
-    };
-
-    AvatarImage.src = AvatarCropObjectUrl;
-}
-
-function CreateCroppedAvatar() {
-    if (!AvatarCropImage) {
-        throw new Error("AvatarUploadFailed");
-    }
-
-    const Size = AvatarCropViewport.clientWidth;
-    const OutputSize = 512;
-    const Scale = AvatarCropBaseScale * AvatarCropScale;
-    const SourceSize = Size / Scale;
-
-    const SourceX =
-        (AvatarCropImage.naturalWidth - SourceSize) / 2 -
-        AvatarCropOffsetX / Scale;
-
-    const SourceY =
-        (AvatarCropImage.naturalHeight - SourceSize) / 2 -
-        AvatarCropOffsetY / Scale;
-
-    const Canvas = document.createElement("canvas");
-    Canvas.width = OutputSize;
-    Canvas.height = OutputSize;
-
-    const Context = Canvas.getContext("2d");
-
-    if (!Context) {
-        throw new Error("AvatarUploadFailed");
-    }
-
-    Context.drawImage(
-        AvatarCropImage,
-        SourceX,
-        SourceY,
-        SourceSize,
-        SourceSize,
-        0,
-        0,
-        OutputSize,
-        OutputSize
-    );
-
-    return new Promise((Resolve, Reject) => {
-        Canvas.toBlob(
-            (Blob) => {
-                if (Blob) {
-                    Resolve(Blob);
-                } else {
-                    Reject(new Error("AvatarUploadFailed"));
-                }
-            },
-            "image/jpeg",
-            0.92
-        );
-    });
-}
-
-async function UploadFileToR2(File, User) {
+async function UploadVideoToR2(File, User) {
     if (!User) {
-        throw new Error("AvatarUploadFailed");
+        throw new Error("VideoUploadFailed");
     }
 
     const Token = await User.getIdToken();
@@ -379,14 +184,18 @@ async function UploadFileToR2(File, User) {
 
     const UploadData = await UploadResponse.json();
 
-    if (!UploadResponse.ok || !UploadData.Success || !UploadData.Url || !UploadData.Key) {
-        throw new Error("AvatarUploadFailed");
+    const Url = UploadData.Url || UploadData.url;
+    const Key = UploadData.Key || UploadData.key;
+    const Success = UploadData.Success ?? UploadData.success;
+
+    if (!UploadResponse.ok || Success === false || !Url || !Key) {
+        throw new Error("VideoUploadFailed");
     }
 
     return {
-        Url: UploadData.Url,
-        Key: UploadData.Key,
-        Type: UploadData.Type,
+        Url: Url,
+        Key: Key,
+        Type: "Video",
         Name: File.name,
         Size: File.size
     };
@@ -410,14 +219,9 @@ async function DeleteR2File(Key, User = CurrentUser) {
 
     const DeleteData = await DeleteResponse.json();
 
-    if (!DeleteResponse.ok || !DeleteData.Success) {
+    if (!DeleteResponse.ok || DeleteData.Success === false || DeleteData.success === false) {
         throw new Error("UnableToDeleteAttachment");
     }
-}
-
-async function UploadAvatar(File, User) {
-    const Attachment = await UploadFileToR2(File, User);
-    return Attachment.Url;
 }
 
 async function MigrateUserProfile(User) {
@@ -462,7 +266,6 @@ async function MigrateUserProfile(User) {
             Transaction.set(ProfileRef, {
                 Username: Username,
                 DisplayName: UserData.DisplayName,
-                AvatarUrl: UserData.AvatarUrl ?? null,
                 CreatedAt: serverTimestamp(),
                 UpdatedAt: serverTimestamp()
             });
@@ -482,7 +285,6 @@ function GetProfileFallback(Uid) {
     return {
         Username: "Unknown",
         DisplayName: "Unknown User",
-        AvatarUrl: null,
         Uid: Uid
     };
 }
@@ -539,8 +341,6 @@ function UpdateMessageProfiles(Uid) {
     for (const Element of Elements) {
         const Author = Element.querySelector(".MessageAuthor");
         const Username = Element.querySelector(".MessageUsername");
-        const AvatarImage = Element.querySelector(".MessageAvatar img");
-        const AvatarFallback = Element.querySelector(".MessageAvatarFallback");
 
         if (Author) {
             Author.textContent = Profile.DisplayName || Profile.Username || "Unknown User";
@@ -551,29 +351,7 @@ function UpdateMessageProfiles(Uid) {
                 ? `@${Profile.Username}`
                 : "";
         }
-
-        if (AvatarImage) {
-            if (Profile.AvatarUrl) {
-                AvatarImage.src = Profile.AvatarUrl;
-                AvatarImage.hidden = false;
-                AvatarFallback.hidden = true;
-            } else {
-                AvatarImage.removeAttribute("src");
-                AvatarImage.hidden = true;
-                AvatarFallback.hidden = false;
-                AvatarFallback.textContent = GetInitials(Profile.DisplayName || Profile.Username);
-            }
-        }
     }
-}
-
-function GetInitials(Value) {
-    return String(Value || "?")
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((Part) => Part.charAt(0).toUpperCase())
-        .join("") || "?";
 }
 
 function GetMessageTimestamp(Message) {
@@ -620,8 +398,8 @@ function GetMessagePreview(Message) {
 
     if (Message.Attachments?.length) {
         return Message.Attachments.length === 1
-            ? "Attachment"
-            : `${Message.Attachments.length} Attachments`;
+            ? "Video"
+            : `${Message.Attachments.length} Videos`;
     }
 
     return "Message";
@@ -648,19 +426,6 @@ function CreateMessageElement(MessageId, Data) {
     Element.dataset.messageId = MessageId;
     Element.dataset.uid = Data.Uid || "";
     Element.dataset.replyTo = Data.ReplyTo || "";
-
-    const Avatar = document.createElement("div");
-    Avatar.className = "MessageAvatar";
-
-    const AvatarImage = document.createElement("img");
-    AvatarImage.alt = "";
-    AvatarImage.hidden = true;
-
-    const AvatarFallback = document.createElement("div");
-    AvatarFallback.className = "MessageAvatarFallback";
-    AvatarFallback.textContent = "?";
-
-    Avatar.append(AvatarImage, AvatarFallback);
 
     const Body = document.createElement("div");
     Body.className = "MessageBody";
@@ -728,7 +493,7 @@ function CreateMessageElement(MessageId, Data) {
         Actions
     );
 
-    Element.append(Avatar, Body);
+    Element.append(Body);
 
     return Element;
 }
@@ -739,37 +504,15 @@ function RenderMessageAttachments(Container, Attachments) {
     if (!Array.isArray(Attachments)) return;
 
     for (const Attachment of Attachments) {
-        if (!Attachment?.Url) continue;
+        if (!Attachment?.Url || Attachment.Type !== "Video") continue;
 
-        if (Attachment.Type === "Image") {
-            const Image = document.createElement("img");
-            Image.className = "MessageAttachmentImage";
-            Image.src = Attachment.Url;
-            Image.alt = Attachment.Name || "Uploaded Image";
-            Image.loading = "lazy";
-            Image.decoding = "async";
-            Container.append(Image);
-            continue;
-        }
+        const Video = document.createElement("video");
+        Video.className = "MessageAttachmentVideo";
+        Video.src = Attachment.Url;
+        Video.controls = true;
+        Video.preload = "metadata";
 
-        if (Attachment.Type === "Video") {
-            const Video = document.createElement("video");
-            Video.className = "MessageAttachmentVideo";
-            Video.src = Attachment.Url;
-            Video.controls = true;
-            Video.preload = "metadata";
-            Container.append(Video);
-            continue;
-        }
-
-        const FileLink = document.createElement("a");
-        FileLink.className = "MessageAttachmentFile";
-        FileLink.href = Attachment.Url;
-        FileLink.target = "_blank";
-        FileLink.rel = "noopener noreferrer";
-        FileLink.textContent = Attachment.Name || "Open Attachment";
-
-        Container.append(FileLink);
+        Container.append(Video);
     }
 }
 
@@ -781,8 +524,6 @@ function UpdateMessageElement(MessageId, Element, Data) {
 
     const Author = Element.querySelector(".MessageAuthor");
     const Username = Element.querySelector(".MessageUsername");
-    const AvatarImage = Element.querySelector(".MessageAvatar img");
-    const AvatarFallback = Element.querySelector(".MessageAvatarFallback");
     const Timestamp = Element.querySelector(".MessageTimestamp");
     const Edited = Element.querySelector(".MessageEdited");
     const Reply = Element.querySelector(".MessageReply");
@@ -795,17 +536,6 @@ function UpdateMessageElement(MessageId, Element, Data) {
     Author.textContent = Profile.DisplayName || Profile.Username || "Unknown User";
     Username.textContent = Profile.Username ? `@${Profile.Username}` : "";
 
-    if (Profile.AvatarUrl) {
-        AvatarImage.src = Profile.AvatarUrl;
-        AvatarImage.hidden = false;
-        AvatarFallback.hidden = true;
-    } else {
-        AvatarImage.removeAttribute("src");
-        AvatarImage.hidden = true;
-        AvatarFallback.hidden = false;
-        AvatarFallback.textContent = GetInitials(Profile.DisplayName || Profile.Username);
-    }
-
     Timestamp.textContent = FormatMessageTimestamp(Data);
     Edited.textContent = Data.UpdatedAt ? "(Edited)" : "";
 
@@ -816,7 +546,6 @@ function UpdateMessageElement(MessageId, Element, Data) {
         Reply.hidden = true;
     }
 
-    Content.classList.remove("MessageDeleted");
     Content.textContent = Data.Content || "";
 
     RenderMessageAttachments(Attachments, Data.Attachments);
@@ -1048,30 +777,12 @@ async function LoadOlderMessages() {
     }
 }
 
-function GetAttachmentType(File) {
-    if (File.type.startsWith("image/")) {
-        return "Image";
-    }
-
-    if (File.type.startsWith("video/")) {
-        return "Video";
-    }
-
-    return null;
-}
-
 function ValidateAttachment(File) {
-    const Type = GetAttachmentType(File);
-
-    if (!Type || !AllowedAttachmentTypes.has(File.type)) {
-        return "This Image Or Video Format Is Not Supported.";
+    if (!AllowedVideoTypes.has(File.type)) {
+        return "This Video Format Is Not Supported.";
     }
 
-    if (Type === "Image" && File.size > MaximumImageSize) {
-        return "Images Must Be 15 MB Or Smaller.";
-    }
-
-    if (Type === "Video" && File.size > MaximumVideoSize) {
+    if (File.size > MaximumVideoSize) {
         return "Videos Must Be 15 MB Or Smaller.";
     }
 
@@ -1092,7 +803,7 @@ function RenderAttachmentPreview() {
         const RemoveButton = document.createElement("button");
         RemoveButton.type = "button";
         RemoveButton.textContent = "×";
-        RemoveButton.setAttribute("aria-label", "Remove Attachment");
+        RemoveButton.setAttribute("aria-label", "Remove Video");
 
         RemoveButton.addEventListener("click", () => {
             SelectedAttachments.splice(Index, 1);
@@ -1132,7 +843,7 @@ async function SendMessage(Event) {
     if (!Content && !Files.length) return;
 
     if (Files.length > MaximumAttachments) {
-        UpdateChatStatus("You Can Attach A Maximum Of 4 Files.");
+        UpdateChatStatus("You Can Attach A Maximum Of 4 Videos.");
         return;
     }
 
@@ -1153,25 +864,13 @@ async function SendMessage(Event) {
 
             SendMessageButton.textContent = `Uploading ${Index + 1}/${Files.length}...`;
 
-            const Attachment = await UploadFileToR2(File, CurrentUser);
+            const Attachment = await UploadVideoToR2(File, CurrentUser);
             UploadedAttachments.push(Attachment);
         }
 
-        let Type = "Text";
-
-        if (UploadedAttachments.length) {
-            const AttachmentTypes = new Set(
-                UploadedAttachments.map((Attachment) => Attachment.Type)
-            );
-
-            if (Content || AttachmentTypes.size > 1) {
-                Type = "Mixed";
-            } else if (AttachmentTypes.has("Image")) {
-                Type = "Image";
-            } else {
-                Type = "Video";
-            }
-        }
+        const Type = UploadedAttachments.length
+            ? Content ? "Mixed" : "Video"
+            : "Text";
 
         await addDoc(collection(Db, "Messages"), {
             Uid: CurrentUser.uid,
@@ -1198,8 +897,8 @@ async function SendMessage(Event) {
         );
 
         UpdateChatStatus(
-            Error.message === "AvatarUploadFailed"
-                ? "Unable To Upload Your Attachments. Please Try Again."
+            Error.message === "VideoUploadFailed"
+                ? "Unable To Upload Your Videos. Please Try Again."
                 : Error.message || "Unable To Send Your Message."
         );
     } finally {
@@ -1307,17 +1006,10 @@ async function LoadAuthenticatedUser(User) {
         ProfileUsername.value = ProfileData.Username || "";
         ProfileDisplayName.value = ProfileData.DisplayName || "";
 
-        CurrentAvatarUrl = ProfileData.AvatarUrl || null;
-        SelectedAvatarFile = null;
-        SelectedAvatarBlob = null;
-        ProfileAvatarFile.value = "";
-
         ProfileCache.set(User.uid, {
             ...ProfileData,
             Uid: User.uid
         });
-
-        UpdateAvatarPreview(CurrentAvatarUrl);
 
         AuthenticatedMessage.textContent = `Signed In As ${ProfileData.Username}`;
 
@@ -1348,102 +1040,6 @@ ProfileSettingsButton.addEventListener("click", () => {
 CloseProfileSettings.addEventListener("click", () => {
     AuthContainer.hidden = true;
     ChatContainer.hidden = false;
-});
-
-ProfileAvatarFile.addEventListener("change", () => {
-    const File = ProfileAvatarFile.files[0];
-
-    ProfileMessage.textContent = "";
-    ProfileMessage.style.color = "";
-
-    if (!File) return;
-
-    if (!AllowedAvatarTypes[File.type]) {
-        ProfileMessage.textContent = "Please Select A PNG, JPG, WebP, Or GIF Image.";
-        ProfileAvatarFile.value = "";
-        return;
-    }
-
-    if (File.size > MaximumAvatarSize) {
-        ProfileMessage.textContent = "Your Avatar Must Be Smaller Than 5 MB.";
-        ProfileAvatarFile.value = "";
-        return;
-    }
-
-    OpenAvatarCrop(File);
-});
-
-AvatarCropZoom.addEventListener("input", () => {
-    AvatarCropScale = Number(AvatarCropZoom.value);
-    UpdateAvatarCropPosition();
-});
-
-AvatarCropViewport.addEventListener("pointerdown", (Event) => {
-    if (!AvatarCropImage) return;
-
-    AvatarCropDragging = true;
-    AvatarCropPointerX = Event.clientX;
-    AvatarCropPointerY = Event.clientY;
-    AvatarCropStartX = AvatarCropOffsetX;
-    AvatarCropStartY = AvatarCropOffsetY;
-
-    AvatarCropViewport.setPointerCapture(Event.pointerId);
-});
-
-AvatarCropViewport.addEventListener("pointermove", (Event) => {
-    if (!AvatarCropDragging) return;
-
-    AvatarCropOffsetX =
-        AvatarCropStartX + Event.clientX - AvatarCropPointerX;
-
-    AvatarCropOffsetY =
-        AvatarCropStartY + Event.clientY - AvatarCropPointerY;
-
-    UpdateAvatarCropPosition();
-});
-
-AvatarCropViewport.addEventListener("pointerup", () => {
-    AvatarCropDragging = false;
-});
-
-AvatarCropViewport.addEventListener("pointercancel", () => {
-    AvatarCropDragging = false;
-});
-
-function CancelAvatarCrop() {
-    CloseAvatarCrop();
-}
-
-AvatarCropClose.addEventListener("click", CancelAvatarCrop);
-AvatarCropCancel.addEventListener("click", CancelAvatarCrop);
-
-AvatarCropModal.addEventListener("click", (Event) => {
-    if (Event.target === AvatarCropModal) {
-        CancelAvatarCrop();
-    }
-});
-
-AvatarCropSave.addEventListener("click", async () => {
-    AvatarCropSave.disabled = true;
-    AvatarCropSave.textContent = "Preparing...";
-
-    try {
-        SelectedAvatarBlob = await CreateCroppedAvatar();
-
-        SelectedAvatarFile = new File(
-            [SelectedAvatarBlob],
-            `avatar_${Date.now()}.jpg`,
-            { type: "image/jpeg" }
-        );
-
-        SetAvatarPreviewFromFile(SelectedAvatarFile);
-        CloseAvatarCrop();
-    } catch (Error) {
-        ProfileMessage.textContent = "Unable To Prepare This Avatar. Please Try Again.";
-    } finally {
-        AvatarCropSave.disabled = false;
-        AvatarCropSave.textContent = "Use Avatar";
-    }
 });
 
 SignUpForm.addEventListener("submit", async (Event) => {
@@ -1508,7 +1104,6 @@ SignUpForm.addEventListener("submit", async (Event) => {
             Transaction.set(ProfileRef, {
                 Username: Username,
                 DisplayName: DisplayName,
-                AvatarUrl: null,
                 CreatedAt: serverTimestamp(),
                 UpdatedAt: serverTimestamp()
             });
@@ -1587,10 +1182,7 @@ ProfileForm.addEventListener("submit", async (Event) => {
     ProfileMessage.textContent = "";
     ProfileMessage.style.color = "";
 
-    const ValidationMessage = ValidateProfile(
-        Username,
-        DisplayName
-    );
+    const ValidationMessage = ValidateProfile(Username, DisplayName);
 
     if (ValidationMessage) {
         ProfileMessage.textContent = ValidationMessage;
@@ -1601,15 +1193,6 @@ ProfileForm.addEventListener("submit", async (Event) => {
 
     try {
         const User = CurrentUser;
-        let AvatarUrl = CurrentAvatarUrl;
-
-        if (SelectedAvatarFile) {
-            SetButtonState(SaveProfileButton, true, "Uploading Avatar...");
-            AvatarUrl = await UploadAvatar(SelectedAvatarFile, User);
-        }
-
-        SetButtonState(SaveProfileButton, true, "Saving Changes...");
-
         const ProfileRef = doc(Db, "Profiles", User.uid);
 
         await runTransaction(Db, async (Transaction) => {
@@ -1660,22 +1243,13 @@ ProfileForm.addEventListener("submit", async (Event) => {
             Transaction.update(ProfileRef, {
                 Username: Username,
                 DisplayName: DisplayName,
-                AvatarUrl: AvatarUrl,
                 UpdatedAt: serverTimestamp()
             });
         });
 
-        CurrentAvatarUrl = AvatarUrl;
-        SelectedAvatarFile = null;
-        SelectedAvatarBlob = null;
-        ProfileAvatarFile.value = "";
-
-        UpdateAvatarPreview(CurrentAvatarUrl);
-
         const UpdatedProfile = {
             Username: Username,
             DisplayName: DisplayName,
-            AvatarUrl: AvatarUrl,
             Uid: User.uid
         };
 
@@ -1732,7 +1306,7 @@ AttachmentInput.addEventListener("change", () => {
 
     for (const File of Files) {
         if (SelectedAttachments.length >= MaximumAttachments) {
-            UpdateChatStatus("You Can Attach A Maximum Of 4 Files.");
+            UpdateChatStatus("You Can Attach A Maximum Of 4 Videos.");
             break;
         }
 
@@ -1794,14 +1368,10 @@ onAuthStateChanged(Auth, async (User) => {
         StopChat();
 
         CurrentUser = null;
-        CurrentAvatarUrl = null;
-        SelectedAvatarFile = null;
-        SelectedAvatarBlob = null;
         SelectedAttachments = [];
 
         ClearReply();
         RenderAttachmentPreview();
-        UpdateAvatarPreview(null);
 
         ChatContainer.hidden = true;
 

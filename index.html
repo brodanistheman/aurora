@@ -15,7 +15,6 @@
 </head>
 <body>
     <main class="Page">
-
         <section id="ChatContainer" class="ChatContainer" hidden>
             <header class="ChatHeader">
                 <div class="ChatBrand">
@@ -58,7 +57,7 @@
                         <input
                             id="AttachmentInput"
                             type="file"
-                            accept="image/*,video/*"
+                            accept="video/mp4,video/webm,video/quicktime"
                             multiple
                             hidden
                         >
@@ -67,7 +66,7 @@
                             id="AttachmentButton"
                             class="AttachmentButton"
                             type="button"
-                            aria-label="Attach Files"
+                            aria-label="Attach Videos"
                         >
                             +
                         </button>
@@ -89,7 +88,6 @@
 
         <section class="AuthContainer" hidden>
             <div class="AuthModal ProfileModal">
-
                 <div id="SignInView" class="AuthView">
                     <div class="AuthHeading">
                         <h1>Sign In</h1>
@@ -234,27 +232,6 @@
                                 required
                             >
 
-                            <label for="ProfileAvatarFile">Avatar</label>
-
-                            <div class="AvatarUpload">
-                                <img
-                                    id="ProfileAvatarPreview"
-                                    class="AvatarPreview"
-                                    alt="Avatar Preview"
-                                    hidden
-                                >
-
-                                <input
-                                    id="ProfileAvatarFile"
-                                    type="file"
-                                    accept="image/png,image/jpeg,image/webp,image/gif"
-                                >
-
-                                <p class="AvatarDescription">
-                                    PNG, JPG, WebP, Or GIF. Maximum Size: 5 MB.
-                                </p>
-                            </div>
-
                             <p id="ProfileMessage" class="Message" aria-live="polite"></p>
 
                             <button id="SaveProfileButton" type="submit">
@@ -267,36 +244,8 @@
                         Sign Out
                     </button>
                 </div>
-
             </div>
         </section>
     </main>
-
-    <div id="AvatarCropModal" class="AvatarCropModal" hidden>
-        <div class="AvatarCropDialog" role="dialog" aria-modal="true" aria-labelledby="AvatarCropTitle">
-            <div class="AvatarCropHeader">
-                <div>
-                    <h2 id="AvatarCropTitle">Reposition Avatar</h2>
-                    <p>Drag To Adjust The Image.</p>
-                </div>
-
-                <button class="AvatarCropClose" type="button" aria-label="Close">×</button>
-            </div>
-
-            <div class="AvatarCropViewport">
-                <img class="AvatarCropImage" alt="">
-            </div>
-
-            <div class="AvatarCropControls">
-                <label for="AvatarCropZoom">Zoom</label>
-                <input id="AvatarCropZoom" type="range" min="1" max="3" step="0.01" value="1">
-            </div>
-
-            <div class="AvatarCropActions">
-                <button class="AvatarCropCancel" type="button">Cancel</button>
-                <button class="AvatarCropSave" type="button">Use Avatar</button>
-            </div>
-        </div>
-    </div>
 </body>
 </html>
