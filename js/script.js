@@ -30,15 +30,16 @@ const AuthContainer = document.querySelector(".AuthContainer");
 const ChatContainer = document.getElementById("ChatContainer");
 const MessageList = document.getElementById("MessageList");
 const ChatStatus = document.getElementById("ChatStatus");
+const MessageTemplate = document.getElementById("MessageTemplate");
+
 const ChatComposer = document.getElementById("ChatComposer");
 const MessageInput = document.getElementById("MessageInput");
 const SendMessageButton = document.getElementById("SendMessageButton");
-const AttachmentButton = document.getElementById("AttachmentButton");
-const AttachmentInput = document.getElementById("AttachmentInput");
-const AttachmentPreview = document.getElementById("AttachmentPreview");
+
 const ReplyPreview = document.getElementById("ReplyPreview");
 const ReplyPreviewText = document.getElementById("ReplyPreviewText");
 const CancelReplyButton = document.getElementById("CancelReplyButton");
+
 const ProfileSettingsButton = document.getElementById("ProfileSettingsButton");
 const ChatSignOutButton = document.getElementById("ChatSignOutButton");
 
@@ -68,21 +69,10 @@ const ShowSignIn = document.getElementById("ShowSignIn");
 const ProfileUsername = document.getElementById("ProfileUsername");
 const ProfileDisplayName = document.getElementById("ProfileDisplayName");
 
-const MediaWorkerUrl = "https://aurora-media.4dapple.workers.dev";
-
-const MaximumVideoSize = 15 * 1024 * 1024;
-const MaximumAttachments = 4;
 const MessagePageSize = 30;
-
-const AllowedVideoTypes = new Set([
-    "video/mp4",
-    "video/webm",
-    "video/quicktime"
-]);
 
 let SignUpInProgress = false;
 let CurrentUser = null;
-let SelectedAttachments = [];
 let CurrentReplyTo = null;
 let IsSendingMessage = false;
 let IsLoadingOlderMessages = false;
@@ -163,65 +153,6 @@ function ValidateProfile(Username, DisplayName) {
     }
 
     return null;
-}
-
-async function UploadVideoToR2(File, User) {
-    if (!User) {
-        throw new Error("VideoUploadFailed");
-    }
-
-    const Token = await User.getIdToken();
-
-    const UploadResponse = await fetch(`${MediaWorkerUrl}/upload`, {
-        method: "POST",
-        headers: {
-            "Authorization": `Bearer ${Token}`,
-            "Content-Type": File.type,
-            "X-File-Name": File.name.replace(/[^\x20-\x7E]/g, "_")
-        },
-        body: File
-    });
-
-    const UploadData = await UploadResponse.json();
-
-    const Url = UploadData.Url || UploadData.url;
-    const Key = UploadData.Key || UploadData.key;
-    const Success = UploadData.Success ?? UploadData.success;
-
-    if (!UploadResponse.ok || Success === false || !Url || !Key) {
-        throw new Error("VideoUploadFailed");
-    }
-
-    return {
-        Url: Url,
-        Key: Key,
-        Type: "Video",
-        Name: File.name,
-        Size: File.size
-    };
-}
-
-async function DeleteR2File(Key, User = CurrentUser) {
-    if (!Key || !User) return;
-
-    const Token = await User.getIdToken();
-
-    const DeleteResponse = await fetch(`${MediaWorkerUrl}/delete`, {
-        method: "POST",
-        headers: {
-            "Authorization": `Bearer ${Token}`,
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            Key: Key
-        })
-    });
-
-    const DeleteData = await DeleteResponse.json();
-
-    if (!DeleteResponse.ok || DeleteData.Success === false || DeleteData.success === false) {
-        throw new Error("UnableToDeleteAttachment");
-    }
 }
 
 async function MigrateUserProfile(User) {
@@ -388,21 +319,11 @@ function FormatMessageTimestamp(Message) {
 }
 
 function GetMessagePreview(Message) {
-    if (!Message) {
-        return "Original Message";
+    if (!Message || !Message.Content) {
+        return "Message";
     }
 
-    if (Message.Content) {
-        return Message.Content;
-    }
-
-    if (Message.Attachments?.length) {
-        return Message.Attachments.length === 1
-            ? "Video"
-            : `${Message.Attachments.length} Videos`;
-    }
-
-    return "Message";
+    return Message.Content;
 }
 
 function UpdateReplyPreviews(MessageId) {
@@ -420,100 +341,12 @@ function UpdateReplyPreviews(MessageId) {
     }
 }
 
-function CreateMessageElement(MessageId, Data) {
-    const Element = document.createElement("article");
-    Element.className = "MessageItem";
+function GetMessageElement(MessageId) {
+    const Element = MessageTemplate.content.firstElementChild.cloneNode(true);
+
     Element.dataset.messageId = MessageId;
-    Element.dataset.uid = Data.Uid || "";
-    Element.dataset.replyTo = Data.ReplyTo || "";
-
-    const Body = document.createElement("div");
-    Body.className = "MessageBody";
-
-    const Header = document.createElement("div");
-    Header.className = "MessageHeader";
-
-    const Author = document.createElement("span");
-    Author.className = "MessageAuthor";
-    Author.textContent = "Loading...";
-
-    const Username = document.createElement("span");
-    Username.className = "MessageUsername";
-
-    const Timestamp = document.createElement("span");
-    Timestamp.className = "MessageTimestamp";
-
-    const Edited = document.createElement("span");
-    Edited.className = "MessageEdited";
-
-    Header.append(Author, Username, Timestamp, Edited);
-
-    const Reply = document.createElement("div");
-    Reply.className = "MessageReply";
-    Reply.hidden = true;
-
-    const ReplyLabel = document.createElement("span");
-    ReplyLabel.textContent = "Replying To";
-
-    const ReplyText = document.createElement("p");
-
-    Reply.append(ReplyLabel, ReplyText);
-
-    const Content = document.createElement("div");
-    Content.className = "MessageContent";
-
-    const Attachments = document.createElement("div");
-    Attachments.className = "MessageAttachments";
-
-    const Actions = document.createElement("div");
-    Actions.className = "MessageActions";
-
-    const ReplyButton = document.createElement("button");
-    ReplyButton.type = "button";
-    ReplyButton.dataset.action = "reply";
-    ReplyButton.textContent = "Reply";
-
-    const EditButton = document.createElement("button");
-    EditButton.type = "button";
-    EditButton.dataset.action = "edit";
-    EditButton.textContent = "Edit";
-
-    const DeleteButton = document.createElement("button");
-    DeleteButton.type = "button";
-    DeleteButton.dataset.action = "delete";
-    DeleteButton.textContent = "Delete";
-
-    Actions.append(ReplyButton, EditButton, DeleteButton);
-
-    Body.append(
-        Header,
-        Reply,
-        Content,
-        Attachments,
-        Actions
-    );
-
-    Element.append(Body);
 
     return Element;
-}
-
-function RenderMessageAttachments(Container, Attachments) {
-    Container.replaceChildren();
-
-    if (!Array.isArray(Attachments)) return;
-
-    for (const Attachment of Attachments) {
-        if (!Attachment?.Url || Attachment.Type !== "Video") continue;
-
-        const Video = document.createElement("video");
-        Video.className = "MessageAttachmentVideo";
-        Video.src = Attachment.Url;
-        Video.controls = true;
-        Video.preload = "metadata";
-
-        Container.append(Video);
-    }
 }
 
 function UpdateMessageElement(MessageId, Element, Data) {
@@ -529,7 +362,6 @@ function UpdateMessageElement(MessageId, Element, Data) {
     const Reply = Element.querySelector(".MessageReply");
     const ReplyText = Element.querySelector(".MessageReply p");
     const Content = Element.querySelector(".MessageContent");
-    const Attachments = Element.querySelector(".MessageAttachments");
     const EditButton = Element.querySelector('[data-action="edit"]');
     const DeleteButton = Element.querySelector('[data-action="delete"]');
 
@@ -544,11 +376,10 @@ function UpdateMessageElement(MessageId, Element, Data) {
         ReplyText.textContent = GetMessagePreview(MessagesById.get(Data.ReplyTo));
     } else {
         Reply.hidden = true;
+        ReplyText.textContent = "";
     }
 
     Content.textContent = Data.Content || "";
-
-    RenderMessageAttachments(Attachments, Data.Attachments);
 
     const IsOwnMessage = CurrentUser && Data.Uid === CurrentUser.uid;
 
@@ -592,7 +423,7 @@ function InsertMessageElement(Element, Data) {
 
 function UpsertMessage(MessageId, Data) {
     const ExistingElement = MessageElements.get(MessageId);
-    const Element = ExistingElement || CreateMessageElement(MessageId, Data);
+    const Element = ExistingElement || GetMessageElement(MessageId);
 
     MessagesById.set(MessageId, Data);
 
@@ -654,7 +485,7 @@ function StartChat() {
     HasMoreMessages = true;
     OldestLoadedSnapshot = null;
 
-    MessageList.replaceChildren();
+    MessageList.replaceChildren(ChatStatus, MessageTemplate);
     UpdateChatStatus("Loading Messages...");
 
     const MessagesQuery = query(
@@ -724,7 +555,8 @@ function StopChat() {
     MessagesById.clear();
     MessageElements.clear();
 
-    MessageList.replaceChildren();
+    MessageList.replaceChildren(ChatStatus, MessageTemplate);
+
     InitialMessagesLoaded = false;
     OldestLoadedSnapshot = null;
     HasMoreMessages = true;
@@ -777,44 +609,6 @@ async function LoadOlderMessages() {
     }
 }
 
-function ValidateAttachment(File) {
-    if (!AllowedVideoTypes.has(File.type)) {
-        return "This Video Format Is Not Supported.";
-    }
-
-    if (File.size > MaximumVideoSize) {
-        return "Videos Must Be 15 MB Or Smaller.";
-    }
-
-    return null;
-}
-
-function RenderAttachmentPreview() {
-    AttachmentPreview.replaceChildren();
-    AttachmentPreview.hidden = SelectedAttachments.length === 0;
-
-    SelectedAttachments.forEach((File, Index) => {
-        const Item = document.createElement("div");
-        Item.className = "AttachmentPreviewItem";
-
-        const Name = document.createElement("span");
-        Name.textContent = File.name;
-
-        const RemoveButton = document.createElement("button");
-        RemoveButton.type = "button";
-        RemoveButton.textContent = "×";
-        RemoveButton.setAttribute("aria-label", "Remove Video");
-
-        RemoveButton.addEventListener("click", () => {
-            SelectedAttachments.splice(Index, 1);
-            RenderAttachmentPreview();
-        });
-
-        Item.append(Name, RemoveButton);
-        AttachmentPreview.append(Item);
-    });
-}
-
 function SetReply(MessageId) {
     const Message = MessagesById.get(MessageId);
 
@@ -838,45 +632,22 @@ async function SendMessage(Event) {
     if (!CurrentUser || IsSendingMessage) return;
 
     const Content = MessageInput.value.trim();
-    const Files = [...SelectedAttachments];
 
-    if (!Content && !Files.length) return;
+    if (!Content) return;
 
-    if (Files.length > MaximumAttachments) {
-        UpdateChatStatus("You Can Attach A Maximum Of 4 Videos.");
+    if (Content.length > 10000) {
+        UpdateChatStatus("Messages Cannot Exceed 10,000 Characters.");
         return;
     }
 
     IsSendingMessage = true;
     SetButtonState(SendMessageButton, true, "Sending...");
-    AttachmentButton.disabled = true;
-
-    const UploadedAttachments = [];
 
     try {
-        for (let Index = 0; Index < Files.length; Index++) {
-            const File = Files[Index];
-            const ValidationMessage = ValidateAttachment(File);
-
-            if (ValidationMessage) {
-                throw new Error(ValidationMessage);
-            }
-
-            SendMessageButton.textContent = `Uploading ${Index + 1}/${Files.length}...`;
-
-            const Attachment = await UploadVideoToR2(File, CurrentUser);
-            UploadedAttachments.push(Attachment);
-        }
-
-        const Type = UploadedAttachments.length
-            ? Content ? "Mixed" : "Video"
-            : "Text";
-
         await addDoc(collection(Db, "Messages"), {
             Uid: CurrentUser.uid,
             Content: Content,
-            Type: Type,
-            Attachments: UploadedAttachments,
+            Type: "Text",
             CreatedAt: serverTimestamp(),
             UpdatedAt: null,
             ReplyTo: CurrentReplyTo
@@ -884,27 +655,15 @@ async function SendMessage(Event) {
 
         MessageInput.value = "";
         MessageInput.style.height = "36px";
-        SelectedAttachments = [];
-        RenderAttachmentPreview();
+
         ClearReply();
         UpdateChatStatus("");
         MessageList.scrollTop = MessageList.scrollHeight;
     } catch (Error) {
-        await Promise.allSettled(
-            UploadedAttachments.map((Attachment) =>
-                DeleteR2File(Attachment.Key, CurrentUser)
-            )
-        );
-
-        UpdateChatStatus(
-            Error.message === "VideoUploadFailed"
-                ? "Unable To Upload Your Videos. Please Try Again."
-                : Error.message || "Unable To Send Your Message."
-        );
+        UpdateChatStatus("Unable To Send Your Message. Please Try Again.");
     } finally {
         IsSendingMessage = false;
         SetButtonState(SendMessageButton, false, "Send");
-        AttachmentButton.disabled = false;
     }
 }
 
@@ -956,26 +715,12 @@ async function DeleteMessage(MessageId) {
     }
 
     try {
-        const Attachments = Array.isArray(Message.Attachments)
-            ? Message.Attachments
-            : [];
-
-        const R2Attachments = Attachments.filter(
-            (Attachment) => Attachment.Key
-        );
-
-        for (const Attachment of R2Attachments) {
-            await DeleteR2File(Attachment.Key, CurrentUser);
-        }
-
         await deleteDoc(doc(Db, "Messages", MessageId));
 
         RemoveMessage(MessageId);
         UpdateChatStatus("");
     } catch (Error) {
-        UpdateChatStatus(
-            "Unable To Completely Delete This Message. Please Try Again."
-        );
+        UpdateChatStatus("Unable To Delete This Message. Please Try Again.");
     }
 }
 
@@ -1297,33 +1042,6 @@ MessageInput.addEventListener("keydown", (Event) => {
     }
 });
 
-AttachmentButton.addEventListener("click", () => {
-    AttachmentInput.click();
-});
-
-AttachmentInput.addEventListener("change", () => {
-    const Files = Array.from(AttachmentInput.files || []);
-
-    for (const File of Files) {
-        if (SelectedAttachments.length >= MaximumAttachments) {
-            UpdateChatStatus("You Can Attach A Maximum Of 4 Videos.");
-            break;
-        }
-
-        const ValidationMessage = ValidateAttachment(File);
-
-        if (ValidationMessage) {
-            UpdateChatStatus(ValidationMessage);
-            continue;
-        }
-
-        SelectedAttachments.push(File);
-    }
-
-    AttachmentInput.value = "";
-    RenderAttachmentPreview();
-});
-
 CancelReplyButton.addEventListener("click", ClearReply);
 
 MessageList.addEventListener("scroll", () => {
@@ -1368,10 +1086,8 @@ onAuthStateChanged(Auth, async (User) => {
         StopChat();
 
         CurrentUser = null;
-        SelectedAttachments = [];
 
         ClearReply();
-        RenderAttachmentPreview();
 
         ChatContainer.hidden = true;
 

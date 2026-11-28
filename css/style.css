@@ -248,20 +248,6 @@ button:disabled {
     white-space: nowrap;
 }
 
-.MessageAttachments {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 9px;
-}
-
-.MessageAttachmentVideo {
-    display: block;
-    width: min(100%, 420px);
-    max-height: 360px;
-    background: #080808;
-}
-
 .ChatComposer {
     flex-shrink: 0;
     padding: 12px 0 22px;
@@ -303,58 +289,12 @@ button:disabled {
     font-size: 20px;
 }
 
-.AttachmentPreview {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 9px;
-}
-
-.AttachmentPreviewItem {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    max-width: 220px;
-    padding: 8px 10px;
-    background: #141414;
-    color: #bbb;
-    font-size: 11px;
-}
-
-.AttachmentPreviewItem span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.AttachmentPreviewItem button {
-    border: 0;
-    background: transparent;
-    color: #888;
-    font-size: 16px;
-}
-
 .ComposerControls {
     display: flex;
     align-items: flex-end;
     gap: 10px;
     padding: 10px;
     background: #101010;
-}
-
-.AttachmentButton {
-    flex: 0 0 36px;
-    width: 36px;
-    height: 36px;
-    border: 0;
-    background: #1c1c1c;
-    color: #ddd;
-    font-size: 23px;
-    font-weight: 300;
-}
-
-.AttachmentButton:hover {
-    background: #292929;
 }
 
 .ComposerControls textarea {

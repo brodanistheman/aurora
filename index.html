@@ -37,6 +37,40 @@
                     <p id="ChatStatus" class="ChatStatus">
                         Loading Messages...
                     </p>
+
+                    <template id="MessageTemplate">
+                        <article class="MessageItem">
+                            <div class="MessageBody">
+                                <div class="MessageHeader">
+                                    <span class="MessageAuthor"></span>
+                                    <span class="MessageUsername"></span>
+                                    <span class="MessageTimestamp"></span>
+                                    <span class="MessageEdited"></span>
+                                </div>
+
+                                <div class="MessageReply" hidden>
+                                    <span>Replying To</span>
+                                    <p></p>
+                                </div>
+
+                                <div class="MessageContent"></div>
+
+                                <div class="MessageActions">
+                                    <button type="button" data-action="reply">
+                                        Reply
+                                    </button>
+
+                                    <button type="button" data-action="edit">
+                                        Edit
+                                    </button>
+
+                                    <button type="button" data-action="delete">
+                                        Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </article>
+                    </template>
                 </div>
 
                 <form id="ChatComposer" class="ChatComposer">
@@ -51,26 +85,7 @@
                         </button>
                     </div>
 
-                    <div id="AttachmentPreview" class="AttachmentPreview" hidden></div>
-
                     <div class="ComposerControls">
-                        <input
-                            id="AttachmentInput"
-                            type="file"
-                            accept="video/mp4,video/webm,video/quicktime"
-                            multiple
-                            hidden
-                        >
-
-                        <button
-                            id="AttachmentButton"
-                            class="AttachmentButton"
-                            type="button"
-                            aria-label="Attach Videos"
-                        >
-                            +
-                        </button>
-
                         <textarea
                             id="MessageInput"
                             placeholder="Message Aurora..."
