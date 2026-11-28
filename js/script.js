@@ -387,17 +387,19 @@ function UpdateMessageElement(MessageId, Element, Data) {
     Author.textContent = Profile.DisplayName || Profile.Username || "Unknown User";
     Username.textContent = Profile.Username ? `@${Profile.Username}` : "";
 
-    Avatar.onerror = () => {
-        Avatar.hidden = true;
-        Avatar.removeAttribute("src");
-    };
+    if (Avatar) {
+        Avatar.onerror = () => {
+            Avatar.hidden = true;
+            Avatar.removeAttribute("src");
+        };
 
-    if (Profile.AvatarUrl) {
-        Avatar.src = Profile.AvatarUrl;
-        Avatar.hidden = false;
-    } else {
-        Avatar.hidden = true;
-        Avatar.removeAttribute("src");
+        if (Profile.AvatarUrl) {
+            Avatar.src = Profile.AvatarUrl;
+            Avatar.hidden = false;
+        } else {
+            Avatar.hidden = true;
+            Avatar.removeAttribute("src");
+        }
     }
 
     Timestamp.textContent = FormatMessageTimestamp(Data);
@@ -676,39 +678,32 @@ async function SendMessage(Event) {
     SetButtonState(SendMessageButton, true, "Sending...");
 
     try {
-        const MessageData = {
+        await addDoc(collection(Db, "Messages"), {
             Uid: CurrentUser.uid,
             Content: Content,
+            Type: "Text",
+            Attachments: [],
             CreatedAt: serverTimestamp(),
             UpdatedAt: null,
             ReplyTo: CurrentReplyTo
-        };
-
-        const MessageReference = await addDoc(
-            collection(Db, "Messages"),
-            MessageData
-        );
+        });
 
         MessageInput.value = "";
         MessageInput.style.height = "36px";
 
         ClearReply();
         UpdateChatStatus("");
-
-        const SavedSnapshot = await getDoc(MessageReference);
-
-        if (SavedSnapshot.exists()) {
-            UpsertMessage(SavedSnapshot.id, SavedSnapshot.data());
-        }
-
-        MessageList.scrollTop = MessageList.scrollHeight;
     } catch (Error) {
         UpdateChatStatus(
             `Unable To Send Message: ${Error.code || Error.message}`
         );
     } finally {
         IsSendingMessage = false;
-        SetButtonState(SendMessageButton, false, "Send");
+        SetButtonState(
+            SendMessageButton,
+            !MessageInput.value.trim(),
+            "Send"
+        );
     }
 }
 
