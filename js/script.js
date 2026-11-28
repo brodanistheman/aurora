@@ -308,7 +308,7 @@ function GetMessageTimestamp(Message) {
         return Message.CreatedAt.toMillis();
     }
 
-    return 0;
+    return Number.MAX_SAFE_INTEGER;
 }
 
 function CompareMessages(FirstId, FirstMessage, SecondId, SecondMessage) {
