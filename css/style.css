@@ -86,11 +86,6 @@ button:disabled {
     letter-spacing: -0.5px;
 }
 
-.ChatBrand span {
-    color: #777;
-    font-size: 11px;
-}
-
 .ChatHeaderActions {
     display: flex;
     align-items: center;
@@ -116,10 +111,10 @@ button:disabled {
     flex: 1;
     flex-direction: column;
     width: 100%;
-    max-width: 1000px;
+    max-width: none;
     min-height: 0;
-    margin: 0 auto;
-    padding: 0 24px;
+    margin: 0;
+    padding: 0 28px;
 }
 
 .MessageList {
@@ -485,6 +480,14 @@ button:disabled {
     margin: 24px auto;
 }
 
+.ProfileModal {
+    padding-top: 20px;
+}
+
+.ProfileModal .AuthHeading {
+    margin-bottom: 0;
+}
+
 .AuthView {
     width: 100%;
 }
@@ -635,8 +638,8 @@ button:disabled {
 }
 
 .ProfileSection {
-    margin-top: 30px;
-    padding-top: 25px;
+    margin-top: 16px;
+    padding-top: 16px;
     border-top: 1px solid #242424;
 }
 
@@ -680,7 +683,7 @@ button:disabled {
 }
 
 #SignOutButton {
-    margin-top: 30px;
+    margin-top: 18px;
 }
 
 .AvatarCropModal {
@@ -871,6 +874,10 @@ button:disabled {
 
     .AuthModal {
         padding: 28px 22px;
+    }
+
+    .ProfileModal {
+        padding-top: 16px;
     }
 
     .AuthContainer.SignUpMode .AuthModal {

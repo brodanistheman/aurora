@@ -1,3 +1,4 @@
+
 import { Auth, Db } from "./firebase.js";
 
 import {
@@ -21,7 +22,8 @@ import {
     onSnapshot,
     getDocs,
     startAfter,
-    addDoc
+    addDoc,
+    deleteDoc
 } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
 
 const AuthContainer = document.querySelector(".AuthContainer");
@@ -77,12 +79,11 @@ const AvatarCropClose = AvatarCropModal.querySelector(".AvatarCropClose");
 const AvatarCropCancel = AvatarCropModal.querySelector(".AvatarCropCancel");
 const AvatarCropSave = AvatarCropModal.querySelector(".AvatarCropSave");
 
-const ImageKitAuthEndpoint = "https://aurora-imagekit-auth.4dapple.workers.dev/auth";
-const ImageKitUploadEndpoint = "https://upload.imagekit.io/api/v1/files/upload";
+const MediaWorkerUrl = "https://aurora-media.4dapple.workers.dev";
 
 const MaximumAvatarSize = 5 * 1024 * 1024;
-const MaximumImageSize = 25 * 1024 * 1024;
-const MaximumVideoSize = 35 * 1024 * 1024;
+const MaximumImageSize = 15 * 1024 * 1024;
+const MaximumVideoSize = 15 * 1024 * 1024;
 const MaximumAttachments = 4;
 const MessagePageSize = 30;
 
@@ -92,6 +93,16 @@ const AllowedAvatarTypes = {
     "image/webp": "webp",
     "image/gif": "gif"
 };
+
+const AllowedAttachmentTypes = new Set([
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+    "video/mp4",
+    "video/webm",
+    "video/quicktime"
+]);
 
 let SignUpInProgress = false;
 let CurrentUser = null;
@@ -349,72 +360,64 @@ function CreateCroppedAvatar() {
     });
 }
 
-async function GetImageKitAuthentication() {
-    const AuthResponse = await fetch(ImageKitAuthEndpoint, {
-        method: "GET",
-        cache: "no-store"
-    });
-
-    if (!AuthResponse.ok) {
+async function UploadFileToR2(File, User) {
+    if (!User) {
         throw new Error("AvatarUploadFailed");
     }
 
-    const AuthData = await AuthResponse.json();
+    const Token = await User.getIdToken();
 
-    if (
-        !AuthData.token ||
-        !AuthData.expire ||
-        !AuthData.signature ||
-        !AuthData.publicKey
-    ) {
-        throw new Error("AvatarUploadFailed");
-    }
-
-    return AuthData;
-}
-
-async function UploadFileToImageKit(File, Folder, User) {
-    const AuthData = await GetImageKitAuthentication();
-    const Extension = File.type === "image/png"
-        ? "png"
-        : File.type === "image/webp"
-            ? "webp"
-            : File.type === "image/gif"
-                ? "gif"
-                : File.type.startsWith("video/")
-                    ? File.name.split(".").pop().toLowerCase()
-                    : "jpg";
-
-    const FormDataBody = new FormData();
-
-    FormDataBody.append("file", File);
-    FormDataBody.append(
-        "fileName",
-        `${Folder}_${User.uid}_${Date.now()}.${Extension}`
-    );
-    FormDataBody.append("publicKey", AuthData.publicKey);
-    FormDataBody.append("signature", AuthData.signature);
-    FormDataBody.append("expire", String(AuthData.expire));
-    FormDataBody.append("token", AuthData.token);
-    FormDataBody.append("folder", `/aurora/${Folder}`);
-    FormDataBody.append("useUniqueFileName", "true");
-
-    const UploadResponse = await fetch(ImageKitUploadEndpoint, {
+    const UploadResponse = await fetch(`${MediaWorkerUrl}/upload`, {
         method: "POST",
-        body: FormDataBody
+        headers: {
+            "Authorization": `Bearer ${Token}`,
+            "Content-Type": File.type,
+            "X-File-Name": File.name.replace(/[^\x20-\x7E]/g, "_")
+        },
+        body: File
     });
 
     const UploadData = await UploadResponse.json();
 
-    if (!UploadResponse.ok || !UploadData.url) {
+    if (!UploadResponse.ok || !UploadData.Success || !UploadData.Url || !UploadData.Key) {
         throw new Error("AvatarUploadFailed");
     }
 
-    return UploadData.url;
+    return {
+        Url: UploadData.Url,
+        Key: UploadData.Key,
+        Type: UploadData.Type,
+        Name: File.name,
+        Size: File.size
+    };
+}
+
+async function DeleteR2File(Key, User = CurrentUser) {
+    if (!Key || !User) return;
+
+    const Token = await User.getIdToken();
+
+    const DeleteResponse = await fetch(`${MediaWorkerUrl}/delete`, {
+        method: "POST",
+        headers: {
+            "Authorization": `Bearer ${Token}`,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            Key: Key
+        })
+    });
+
+    const DeleteData = await DeleteResponse.json();
+
+    if (!DeleteResponse.ok || !DeleteData.Success) {
+        throw new Error("UnableToDeleteAttachment");
+    }
 }
 
 async function UploadAvatar(File, User) {
-    return UploadFileToImageKit(File, "avatars", User);
+    const Attachment = await UploadFileToR2(File, User);
+    return Attachment.Url;
 }
 
 async function MigrateUserProfile(User) {
@@ -581,6 +584,18 @@ function GetMessageTimestamp(Message) {
     return 0;
 }
 
+function CompareMessages(FirstId, FirstMessage, SecondId, SecondMessage) {
+    const TimestampDifference =
+        GetMessageTimestamp(FirstMessage) -
+        GetMessageTimestamp(SecondMessage);
+
+    if (TimestampDifference !== 0) {
+        return TimestampDifference;
+    }
+
+    return FirstId.localeCompare(SecondId);
+}
+
 function FormatMessageTimestamp(Message) {
     if (!Message.CreatedAt?.toDate) {
         return "Just Now";
@@ -597,10 +612,6 @@ function FormatMessageTimestamp(Message) {
 function GetMessagePreview(Message) {
     if (!Message) {
         return "Original Message";
-    }
-
-    if (Message.Deleted) {
-        return "This Message Was Deleted.";
     }
 
     if (Message.Content) {
@@ -805,36 +816,19 @@ function UpdateMessageElement(MessageId, Element, Data) {
         Reply.hidden = true;
     }
 
-    Content.classList.toggle("MessageDeleted", Boolean(Data.Deleted));
-    Content.textContent = Data.Deleted
-        ? "This Message Was Deleted."
-        : Data.Content || "";
+    Content.classList.remove("MessageDeleted");
+    Content.textContent = Data.Content || "";
 
-    RenderMessageAttachments(
-        Attachments,
-        Data.Deleted ? [] : Data.Attachments
-    );
+    RenderMessageAttachments(Attachments, Data.Attachments);
 
     const IsOwnMessage = CurrentUser && Data.Uid === CurrentUser.uid;
 
-    EditButton.hidden = !IsOwnMessage || Data.Deleted;
-    DeleteButton.hidden = !IsOwnMessage || Data.Deleted;
-
-    if (Data.Deleted) {
-        EditButton.hidden = true;
-        DeleteButton.hidden = true;
-    }
+    EditButton.hidden = !IsOwnMessage;
+    DeleteButton.hidden = !IsOwnMessage;
 }
 
 function InsertMessageElement(Element, Data) {
-    const Timestamp = GetMessageTimestamp(Data);
-    const ExistingTimestamp = Element.parentElement
-        ? GetMessageTimestamp(MessagesById.get(Element.dataset.messageId))
-        : null;
-
-    if (Element.parentElement === MessageList && ExistingTimestamp === Timestamp) {
-        return;
-    }
+    const MessageId = Element.dataset.messageId;
 
     if (Element.parentElement) {
         Element.remove();
@@ -845,10 +839,19 @@ function InsertMessageElement(Element, Data) {
     );
 
     const BeforeElement = Children.find((Child) => {
-        const ExistingMessage = MessagesById.get(Child.dataset.messageId);
+        const ExistingId = Child.dataset.messageId;
+        const ExistingMessage = MessagesById.get(ExistingId);
 
-        return ExistingMessage &&
-            GetMessageTimestamp(ExistingMessage) > Timestamp;
+        if (!ExistingMessage) {
+            return false;
+        }
+
+        return CompareMessages(
+            ExistingId,
+            ExistingMessage,
+            MessageId,
+            Data
+        ) > 0;
     });
 
     if (BeforeElement) {
@@ -875,6 +878,38 @@ function UpsertMessage(MessageId, Data) {
 
     if (Data.ReplyTo) {
         UpdateReplyPreviews(Data.ReplyTo);
+    }
+
+    UpdateReplyPreviews(MessageId);
+}
+
+function RemoveMessage(MessageId) {
+    const Message = MessagesById.get(MessageId);
+    const Element = MessageElements.get(MessageId);
+
+    if (Element) {
+        Element.remove();
+    }
+
+    MessageElements.delete(MessageId);
+    MessagesById.delete(MessageId);
+
+    UpdateReplyPreviews(MessageId);
+
+    if (Message?.ReplyTo) {
+        UpdateReplyPreviews(Message.ReplyTo);
+    }
+}
+
+async function ConfirmMessageRemoval(MessageId) {
+    try {
+        const Snapshot = await getDoc(doc(Db, "Messages", MessageId));
+
+        if (!Snapshot.exists()) {
+            RemoveMessage(MessageId);
+        }
+    } catch (Error) {
+        return;
     }
 }
 
@@ -909,17 +944,28 @@ function StartChat() {
 
             const Documents = Snapshot.docs;
 
-            if (!OldestLoadedSnapshot && Documents.length) {
+            if (Documents.length) {
                 OldestLoadedSnapshot = Documents[Documents.length - 1];
             }
 
             HasMoreMessages = Documents.length === MessagePageSize;
 
-            for (const Document of Documents.slice().reverse()) {
-                UpsertMessage(Document.id, Document.data());
+            for (const Change of Snapshot.docChanges()) {
+                const MessageId = Change.doc.id;
+
+                if (
+                    Change.type === "added" ||
+                    Change.type === "modified"
+                ) {
+                    UpsertMessage(MessageId, Change.doc.data());
+                }
+
+                if (Change.type === "removed") {
+                    ConfirmMessageRemoval(MessageId);
+                }
             }
 
-            if (!Documents.length && !MessagesById.size) {
+            if (!MessagesById.size) {
                 UpdateChatStatus("No Messages Yet. Start The Conversation.");
             } else {
                 UpdateChatStatus("");
@@ -989,7 +1035,7 @@ async function LoadOlderMessages() {
         OldestLoadedSnapshot = Snapshot.docs[Snapshot.docs.length - 1];
         HasMoreMessages = Snapshot.docs.length === MessagePageSize;
 
-        for (const Document of Snapshot.docs.slice().reverse()) {
+        for (const Document of Snapshot.docs) {
             UpsertMessage(Document.id, Document.data());
         }
 
@@ -1017,16 +1063,16 @@ function GetAttachmentType(File) {
 function ValidateAttachment(File) {
     const Type = GetAttachmentType(File);
 
-    if (!Type) {
-        return "Only Images And Videos Can Be Uploaded.";
+    if (!Type || !AllowedAttachmentTypes.has(File.type)) {
+        return "This Image Or Video Format Is Not Supported.";
     }
 
     if (Type === "Image" && File.size > MaximumImageSize) {
-        return "Images Must Be Smaller Than 25 MB.";
+        return "Images Must Be 15 MB Or Smaller.";
     }
 
     if (Type === "Video" && File.size > MaximumVideoSize) {
-        return "Videos Must Be Smaller Than 35 MB.";
+        return "Videos Must Be 15 MB Or Smaller.";
     }
 
     return null;
@@ -1047,6 +1093,7 @@ function RenderAttachmentPreview() {
         RemoveButton.type = "button";
         RemoveButton.textContent = "×";
         RemoveButton.setAttribute("aria-label", "Remove Attachment");
+
         RemoveButton.addEventListener("click", () => {
             SelectedAttachments.splice(Index, 1);
             RenderAttachmentPreview();
@@ -1060,7 +1107,7 @@ function RenderAttachmentPreview() {
 function SetReply(MessageId) {
     const Message = MessagesById.get(MessageId);
 
-    if (!Message || Message.Deleted) return;
+    if (!Message) return;
 
     CurrentReplyTo = MessageId;
     ReplyPreviewText.textContent = GetMessagePreview(Message);
@@ -1093,9 +1140,9 @@ async function SendMessage(Event) {
     SetButtonState(SendMessageButton, true, "Sending...");
     AttachmentButton.disabled = true;
 
-    try {
-        const Attachments = [];
+    const UploadedAttachments = [];
 
+    try {
         for (let Index = 0; Index < Files.length; Index++) {
             const File = Files[Index];
             const ValidationMessage = ValidateAttachment(File);
@@ -1106,25 +1153,15 @@ async function SendMessage(Event) {
 
             SendMessageButton.textContent = `Uploading ${Index + 1}/${Files.length}...`;
 
-            const Url = await UploadFileToImageKit(
-                File,
-                "messages",
-                CurrentUser
-            );
-
-            Attachments.push({
-                Url: Url,
-                Type: GetAttachmentType(File),
-                Name: File.name,
-                Size: File.size
-            });
+            const Attachment = await UploadFileToR2(File, CurrentUser);
+            UploadedAttachments.push(Attachment);
         }
 
         let Type = "Text";
 
-        if (Attachments.length) {
+        if (UploadedAttachments.length) {
             const AttachmentTypes = new Set(
-                Attachments.map((Attachment) => Attachment.Type)
+                UploadedAttachments.map((Attachment) => Attachment.Type)
             );
 
             if (Content || AttachmentTypes.size > 1) {
@@ -1140,11 +1177,10 @@ async function SendMessage(Event) {
             Uid: CurrentUser.uid,
             Content: Content,
             Type: Type,
-            Attachments: Attachments,
+            Attachments: UploadedAttachments,
             CreatedAt: serverTimestamp(),
             UpdatedAt: null,
-            ReplyTo: CurrentReplyTo,
-            Deleted: false
+            ReplyTo: CurrentReplyTo
         });
 
         MessageInput.value = "";
@@ -1155,6 +1191,12 @@ async function SendMessage(Event) {
         UpdateChatStatus("");
         MessageList.scrollTop = MessageList.scrollHeight;
     } catch (Error) {
+        await Promise.allSettled(
+            UploadedAttachments.map((Attachment) =>
+                DeleteR2File(Attachment.Key, CurrentUser)
+            )
+        );
+
         UpdateChatStatus(
             Error.message === "AvatarUploadFailed"
                 ? "Unable To Upload Your Attachments. Please Try Again."
@@ -1170,7 +1212,7 @@ async function SendMessage(Event) {
 async function EditMessage(MessageId) {
     const Message = MessagesById.get(MessageId);
 
-    if (!Message || Message.Uid !== CurrentUser?.uid || Message.Deleted) {
+    if (!Message || Message.Uid !== CurrentUser?.uid) {
         return;
     }
 
@@ -1188,6 +1230,11 @@ async function EditMessage(MessageId) {
         return;
     }
 
+    if (Content.length > 10000) {
+        UpdateChatStatus("Messages Cannot Exceed 10,000 Characters.");
+        return;
+    }
+
     try {
         await updateDoc(doc(Db, "Messages", MessageId), {
             Content: Content,
@@ -1201,21 +1248,35 @@ async function EditMessage(MessageId) {
 async function DeleteMessage(MessageId) {
     const Message = MessagesById.get(MessageId);
 
-    if (!Message || Message.Uid !== CurrentUser?.uid || Message.Deleted) {
+    if (!Message || Message.Uid !== CurrentUser?.uid) {
         return;
     }
 
-    if (!window.confirm("Delete This Message?")) {
+    if (!window.confirm("Permanently Delete This Message?")) {
         return;
     }
 
     try {
-        await updateDoc(doc(Db, "Messages", MessageId), {
-            Content: "",
-            Deleted: true
-        });
+        const Attachments = Array.isArray(Message.Attachments)
+            ? Message.Attachments
+            : [];
+
+        const R2Attachments = Attachments.filter(
+            (Attachment) => Attachment.Key
+        );
+
+        for (const Attachment of R2Attachments) {
+            await DeleteR2File(Attachment.Key, CurrentUser);
+        }
+
+        await deleteDoc(doc(Db, "Messages", MessageId));
+
+        RemoveMessage(MessageId);
+        UpdateChatStatus("");
     } catch (Error) {
-        UpdateChatStatus("Unable To Delete Your Message.");
+        UpdateChatStatus(
+            "Unable To Completely Delete This Message. Please Try Again."
+        );
     }
 }
 
