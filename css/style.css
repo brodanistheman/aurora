@@ -284,7 +284,10 @@ strong {
     flex-shrink: 0;
 }
 
-.Reply.Loading .ReplyText,
+.Reply.Loading .ReplyText {
+    min-height: 22px;
+}
+
 .Reply.Deleted .ReplyText {
     font-style: italic;
     color: #666;

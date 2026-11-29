@@ -274,7 +274,6 @@ function ContinueJump() {
 
     if (GetItem(id)) {
         PendingJump = null;
-        HideNotice();
         JumpTo(id);
         return;
     }
@@ -287,7 +286,6 @@ function ContinueJump() {
     }
 
     PendingJump.pages++;
-    ShowNotice("Loading Earlier Messages...");
     LoadOlderMessages();
 }
 
@@ -416,7 +414,6 @@ function DrawPreview(reply, id) {
     } else if (deleted) {
         text.textContent = "Original message was deleted";
     } else {
-        text.textContent = "Loading message...";
         WatchParent(id);
     }
 
@@ -1358,8 +1355,8 @@ function WatchParent(id) {
 
 function UpdateStatus() {
     var text = LoadError;
-    if (!text && !Page.childElementCount) {
-        text = LatestLoaded ? "No Messages Yet. Start The Conversation." : "Loading Messages...";
+    if (!text && LatestLoaded && !Page.childElementCount) {
+        text = "No Messages Yet. Start The Conversation.";
     }
     ChatStatus.textContent = text;
     ChatStatus.hidden = !text;
