@@ -31,6 +31,7 @@ import {
     onValue as OnDatabaseValue,
     onDisconnect,
     set as SetDatabaseValue,
+    update as UpdateDatabaseValues,
     remove as RemoveDatabaseValue,
     serverTimestamp as DatabaseServerTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
@@ -537,25 +538,33 @@ function SetPresenceStatus(Status) {
 
     CurrentPresenceStatus = Status;
 
-    SetDatabaseValue(PresenceConnectionRef, {
+    UpdateDatabaseValues(PresenceConnectionRef, {
         Status: Status,
         LastChanged: DatabaseServerTimestamp()
-    }).catch(() => {});
+    }).catch(() => {
+        CurrentPresenceStatus = null;
+    });
 }
 
 function UpdateLastActive() {
-    if (!CurrentUser) return;
+    if (
+        !CurrentUser ||
+        !PresenceConnectionRef ||
+        PresenceUserId !== CurrentUser.uid
+    ) {
+        return;
+    }
 
     const Now = Date.now();
 
-    if (Now - PresenceLastActiveWriteAt < 60000) {
+    if (Now - PresenceLastActiveWriteAt < 3000) {
         return;
     }
 
     PresenceLastActiveWriteAt = Now;
 
-    updateDoc(doc(Db, "Users", CurrentUser.uid), {
-        LastActive: serverTimestamp()
+    UpdateDatabaseValues(PresenceConnectionRef, {
+        LastActive: DatabaseServerTimestamp()
     }).catch(() => {
         PresenceLastActiveWriteAt = 0;
     });
@@ -695,8 +704,11 @@ function StartPresence(User) {
 
                 await SetDatabaseValue(NewConnectionRef, {
                     Status: InitialStatus,
+                    LastActive: DatabaseServerTimestamp(),
                     LastChanged: DatabaseServerTimestamp()
                 });
+
+                PresenceLastActiveWriteAt = Date.now();
 
                 CurrentPresenceStatus = InitialStatus;
 
@@ -711,8 +723,6 @@ function StartPresence(User) {
             }
         }
     );
-
-    UpdateLastActive();
 
     if (!document.hidden) {
         SchedulePresenceAway();
@@ -1118,8 +1128,7 @@ SignUpForm.addEventListener("submit", async (Event) => {
 
             Transaction.set(UserRef, {
                 Email: User.email,
-                CreatedAt: serverTimestamp(),
-                LastActive: serverTimestamp()
+                CreatedAt: serverTimestamp()
             });
 
             Transaction.set(ProfileRef, {
