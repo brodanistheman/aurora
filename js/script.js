@@ -69,7 +69,6 @@ const ProfileMessage = document.getElementById("ProfileMessage");
 const SignInButton = document.getElementById("SignInButton");
 const SignUpButton = document.getElementById("SignUpButton");
 const SaveProfileButton = document.getElementById("SaveProfileButton");
-const SignOutButton = document.getElementById("SignOutButton");
 const CloseProfileSettings = document.getElementById("CloseProfileSettings");
 
 const AuthenticatedMessage = document.getElementById("AuthenticatedMessage");
@@ -97,10 +96,13 @@ const AvatarUploadEndpoint = "https://aurora-media.4dapple.workers.dev/upload";
 
 let SignUpInProgress = false;
 let CurrentUser = null;
+let CurrentProfile = null;
 let CurrentReplyTo = null;
 let IsSendingMessage = false;
 let IsLoadingOlderMessages = false;
 let HasMoreMessages = true;
+let HasLoadedOlderMessages = false;
+let ChatSession = 0;
 let OldestLoadedSnapshot = null;
 let InitialMessagesLoaded = false;
 let ChatUnsubscribe = null;
@@ -141,15 +143,17 @@ function ShowView(View) {
     SignUpView.hidden = View !== "SignUp";
     AuthenticatedView.hidden = View !== "Authenticated";
 
-    AuthContainer.classList.toggle("SignUpMode", View === "SignUp");
-
     SignInMessage.textContent = "";
     SignUpMessage.textContent = "";
-    ProfileMessage.textContent = "";
-    ProfileMessage.style.color = "";
+    SetProfileMessage("");
 
     window.scrollTo(0, 0);
     AuthContainer.scrollTop = 0;
+}
+
+function SetProfileMessage(Text, IsSuccess = false) {
+    ProfileMessage.textContent = Text;
+    ProfileMessage.classList.toggle("Success", IsSuccess);
 }
 
 function SetButtonState(Button, Disabled, Text) {
@@ -825,16 +829,28 @@ function ClampCropPosition() {
 function RenderCropImage() {
     if (!CropImage) return;
 
-    const Zoom = Number(AvatarCropZoom.value);
+    const Width = AvatarCropViewport.clientWidth;
+    const Height = AvatarCropViewport.clientHeight;
+
+    if (!Width || !Height) return;
+
+    const CenterX = (CropViewportWidth / 2 - CropImageX) / CropImageScale;
+    const CenterY = (CropViewportHeight / 2 - CropImageY) / CropImageScale;
+
     const BaseScale = Math.max(
-        CropViewportWidth / CropImage.naturalWidth,
-        CropViewportHeight / CropImage.naturalHeight
+        Width / CropImage.naturalWidth,
+        Height / CropImage.naturalHeight
     );
 
-    CropImageScale = BaseScale * Zoom;
+    CropViewportWidth = Width;
+    CropViewportHeight = Height;
+    CropImageScale = BaseScale * Number(AvatarCropZoom.value);
 
     CropImageWidth = CropImage.naturalWidth * CropImageScale;
     CropImageHeight = CropImage.naturalHeight * CropImageScale;
+
+    CropImageX = Width / 2 - CenterX * CropImageScale;
+    CropImageY = Height / 2 - CenterY * CropImageScale;
 
     ClampCropPosition();
 
@@ -845,49 +861,51 @@ function RenderCropImage() {
 }
 
 function OpenAvatarCrop(ImageFile) {
-    RevokeCropImageUrl();
+    CloseAvatarCrop();
 
-    CropImageUrl = URL.createObjectURL(ImageFile);
-    CropImage = new Image();
+    const ImageUrl = URL.createObjectURL(ImageFile);
+    const LoadingImage = new Image();
 
-    CropImage.onload = () => {
+    CropImageUrl = ImageUrl;
+
+    LoadingImage.onload = () => {
+        if (CropImageUrl !== ImageUrl) return;
+
+        AvatarCropModal.hidden = false;
+
         CropViewportWidth = AvatarCropViewport.clientWidth;
         CropViewportHeight = AvatarCropViewport.clientHeight;
 
         if (!CropViewportWidth || !CropViewportHeight) {
             CloseAvatarCrop();
-            ProfileMessage.textContent = "Unable To Open The Image Editor.";
+            ProfileAvatarFile.value = "";
+            SetProfileMessage("Unable To Open The Image Editor.");
             return;
         }
 
-        const BaseScale = Math.max(
+        CropImage = LoadingImage;
+        CropImageScale = Math.max(
             CropViewportWidth / CropImage.naturalWidth,
             CropViewportHeight / CropImage.naturalHeight
         );
+        CropImageX = (CropViewportWidth - CropImage.naturalWidth * CropImageScale) / 2;
+        CropImageY = (CropViewportHeight - CropImage.naturalHeight * CropImageScale) / 2;
 
-        CropImageScale = BaseScale;
-        CropImageWidth = CropImage.naturalWidth * BaseScale;
-        CropImageHeight = CropImage.naturalHeight * BaseScale;
-
-        CropImageX = (CropViewportWidth - CropImageWidth) / 2;
-        CropImageY = (CropViewportHeight - CropImageHeight) / 2;
-
-        AvatarCropImage.src = CropImageUrl;
+        AvatarCropImage.src = ImageUrl;
         AvatarCropZoom.value = "1";
 
         RenderCropImage();
-
-        AvatarCropModal.hidden = false;
     };
 
-    CropImage.onerror = () => {
-        RevokeCropImageUrl();
-        CropImage = null;
+    LoadingImage.onerror = () => {
+        if (CropImageUrl !== ImageUrl) return;
+
+        CloseAvatarCrop();
         ProfileAvatarFile.value = "";
-        ProfileMessage.textContent = "Unable To Read This Image.";
+        SetProfileMessage("Unable To Read This Image.");
     };
 
-    CropImage.src = CropImageUrl;
+    LoadingImage.src = ImageUrl;
 }
 
 function CloseAvatarCrop() {
@@ -901,20 +919,26 @@ function CloseAvatarCrop() {
 }
 
 function CancelAvatarCrop() {
+    ProfileAvatarFile.value = "";
+    CloseAvatarCrop();
+}
+
+function ResetProfileForm() {
+    ProfileUsername.value = CurrentProfile?.Username || "";
+    ProfileDisplayName.value = CurrentProfile?.DisplayName || "";
+
     SelectedAvatarFile = null;
     ProfileAvatarFile.value = "";
 
     RevokeCropPreviewUrl();
-
-    SetAvatarPreview(CurrentAvatarUrl);
     CloseAvatarCrop();
+    SetAvatarPreview(CurrentAvatarUrl);
 }
 
 function HandleAvatarFileSelection() {
     const File = ProfileAvatarFile.files?.[0];
 
-    ProfileMessage.textContent = "";
-    ProfileMessage.style.color = "";
+    SetProfileMessage("");
 
     if (!File) return;
 
@@ -927,19 +951,19 @@ function HandleAvatarFileSelection() {
 
     if (!AllowedTypes.includes(File.type)) {
         ProfileAvatarFile.value = "";
-        ProfileMessage.textContent = "Please Select A JPG, PNG, WebP, Or GIF Image.";
+        SetProfileMessage("Please Select A JPG, PNG, WebP, Or GIF Image.");
         return;
     }
 
     if (File.size > MaximumAvatarSize) {
         ProfileAvatarFile.value = "";
-        ProfileMessage.textContent = "Your Image Cannot Exceed 5 MB.";
+        SetProfileMessage("Your Image Cannot Exceed 5 MB.");
         return;
     }
 
     if (File.size === 0) {
         ProfileAvatarFile.value = "";
-        ProfileMessage.textContent = "This Image Is Empty.";
+        SetProfileMessage("This Image Is Empty.");
         return;
     }
 
@@ -1017,9 +1041,11 @@ async function SaveCroppedAvatar() {
         CropPreviewUrl = URL.createObjectURL(CroppedFile);
 
         SetAvatarPreview(CropPreviewUrl);
+        ProfileAvatarFile.value = "";
         CloseAvatarCrop();
     } catch (Error) {
-        ProfileMessage.textContent = "Unable To Process This Image. Please Try Again.";
+        CancelAvatarCrop();
+        SetProfileMessage("Unable To Process This Image. Please Try Again.");
     } finally {
         SetButtonState(AvatarCropSave, false, "Use Image");
     }
@@ -1040,7 +1066,7 @@ async function UploadAvatar(File, User) {
             },
             body: File
         });
-    } catch (Error) {
+    } catch {
         throw new Error("AvatarUploadFailed");
     }
 
@@ -1048,7 +1074,7 @@ async function UploadAvatar(File, User) {
 
     try {
         Result = await Response.json();
-    } catch (Error) {
+    } catch {
         throw new Error("AvatarUploadFailed");
     }
 
@@ -1074,11 +1100,6 @@ function UpdateChatStatus(Text) {
 function StartChat() {
     StopChat();
 
-    InitialMessagesLoaded = false;
-    HasMoreMessages = true;
-    OldestLoadedSnapshot = null;
-
-    MessageList.replaceChildren(ChatStatus, MessageTemplate);
     UpdateChatStatus("Loading Messages...");
 
     const MessagesQuery = query(
@@ -1097,11 +1118,10 @@ function StartChat() {
 
             const Documents = Snapshot.docs;
 
-            if (Documents.length) {
-                OldestLoadedSnapshot = Documents[Documents.length - 1];
+            if (!HasLoadedOlderMessages) {
+                OldestLoadedSnapshot = Documents[Documents.length - 1] || null;
+                HasMoreMessages = Documents.length === MessagePageSize;
             }
-
-            HasMoreMessages = Documents.length === MessagePageSize;
 
             for (const Change of Snapshot.docChanges()) {
                 const MessageId = Change.doc.id;
@@ -1138,6 +1158,8 @@ function StartChat() {
 }
 
 function StopChat() {
+    ChatSession += 1;
+
     if (ChatUnsubscribe) {
         ChatUnsubscribe();
         ChatUnsubscribe = null;
@@ -1153,6 +1175,7 @@ function StopChat() {
     InitialMessagesLoaded = false;
     OldestLoadedSnapshot = null;
     HasMoreMessages = true;
+    HasLoadedOlderMessages = false;
     IsLoadingOlderMessages = false;
 }
 
@@ -1168,6 +1191,7 @@ async function LoadOlderMessages() {
 
     IsLoadingOlderMessages = true;
 
+    const Session = ChatSession;
     const PreviousHeight = MessageList.scrollHeight;
     const PreviousTop = MessageList.scrollTop;
 
@@ -1181,11 +1205,14 @@ async function LoadOlderMessages() {
 
         const Snapshot = await getDocs(OlderQuery);
 
+        if (Session !== ChatSession) return;
+
         if (!Snapshot.docs.length) {
             HasMoreMessages = false;
             return;
         }
 
+        HasLoadedOlderMessages = true;
         OldestLoadedSnapshot = Snapshot.docs[Snapshot.docs.length - 1];
         HasMoreMessages = Snapshot.docs.length === MessagePageSize;
 
@@ -1198,7 +1225,9 @@ async function LoadOlderMessages() {
     } catch (Error) {
         UpdateChatStatus(`Unable To Load Older Messages: ${Error.code || Error.message}`);
     } finally {
-        IsLoadingOlderMessages = false;
+        if (Session === ChatSession) {
+            IsLoadingOlderMessages = false;
+        }
     }
 }
 
@@ -1247,8 +1276,10 @@ async function SendMessage(Event) {
             ReplyTo: CurrentReplyTo
         });
 
-        MessageInput.value = "";
-        MessageInput.style.height = "36px";
+        if (MessageInput.value.trim() === Content) {
+            MessageInput.value = "";
+            MessageInput.style.height = "36px";
+        }
 
         ClearReply();
         UpdateChatStatus("");
@@ -1258,11 +1289,7 @@ async function SendMessage(Event) {
         );
     } finally {
         IsSendingMessage = false;
-        SetButtonState(
-            SendMessageButton,
-            !MessageInput.value.trim(),
-            "Send"
-        );
+        SetButtonState(SendMessageButton, false, "Send");
     }
 }
 
@@ -1323,6 +1350,12 @@ async function DeleteMessage(MessageId) {
     }
 }
 
+function SetChatAvailable(Available) {
+    ProfileSettingsButton.disabled = !Available;
+    MessageInput.disabled = !Available;
+    SendMessageButton.disabled = !Available;
+}
+
 async function LoadAuthenticatedUser(User) {
     if (PresenceUserId && PresenceUserId !== User.uid) {
         StopPresence();
@@ -1341,39 +1374,47 @@ async function LoadAuthenticatedUser(User) {
             getDoc(ProfileRef)
         ]);
 
+        if (Auth.currentUser?.uid !== User.uid) return;
+
         if (!UserSnapshot.exists() || !ProfileSnapshot.exists()) {
             throw new Error("ProfileNotFound");
         }
 
         const ProfileData = ProfileSnapshot.data();
 
-        ProfileUsername.value = ProfileData.Username || "";
-        ProfileDisplayName.value = ProfileData.DisplayName || "";
-
+        CurrentProfile = ProfileData;
         CurrentAvatarUrl = ProfileData.AvatarUrl || "";
-        SelectedAvatarFile = null;
-        ProfileAvatarFile.value = "";
+        ResetProfileForm();
 
-        RevokeCropPreviewUrl();
-        SetAvatarPreview(CurrentAvatarUrl);
+        AuthenticatedMessage.textContent = `Signed In As @${ProfileData.Username}`;
+
+        AuthContainer.hidden = true;
+        ChatContainer.hidden = false;
+        SetChatAvailable(true);
+
+        StartChat();
 
         ProfileCache.set(User.uid, {
             ...ProfileData,
             Uid: User.uid
         });
 
-        AuthenticatedMessage.textContent = `Signed In As ${ProfileData.Username}`;
+        StartPresence(User);
+    } catch (Failure) {
+        if (Auth.currentUser?.uid !== User.uid) return;
+
+        StopPresence();
+        StopChat();
 
         AuthContainer.hidden = true;
         ChatContainer.hidden = false;
+        SetChatAvailable(false);
 
-        StartChat();
-        StartPresence(User);
-    } catch (Error) {
-        StopPresence();
-        AuthenticatedMessage.textContent = GetUsernameErrorMessage(Error);
-        ShowView("Authenticated");
-        AuthContainer.hidden = false;
+        UpdateChatStatus(
+            Failure.message === "ProfileNotFound"
+                ? "Your Profile Could Not Be Found."
+                : "Unable To Load Your Account. Please Refresh The Page Or Sign Out."
+        );
     }
 }
 
@@ -1386,11 +1427,13 @@ ShowSignIn.addEventListener("click", () => {
 });
 
 ProfileSettingsButton.addEventListener("click", () => {
+    ResetProfileForm();
     ShowView("Authenticated");
     AuthContainer.hidden = false;
 });
 
 CloseProfileSettings.addEventListener("click", () => {
+    ResetProfileForm();
     AuthContainer.hidden = true;
     ChatContainer.hidden = false;
 });
@@ -1404,6 +1447,12 @@ AvatarCropSave.addEventListener("click", SaveCroppedAvatar);
 AvatarCropCancel.addEventListener("click", CancelAvatarCrop);
 
 AvatarCropClose.addEventListener("click", CancelAvatarCrop);
+
+window.addEventListener("resize", () => {
+    if (!AvatarCropModal.hidden) {
+        RenderCropImage();
+    }
+});
 
 AvatarCropModal.addEventListener("click", (Event) => {
     if (Event.target === AvatarCropModal) {
@@ -1555,6 +1604,7 @@ SignInForm.addEventListener("submit", async (Event) => {
 
     try {
         await signInWithEmailAndPassword(Auth, Email, Password);
+        SignInForm.reset();
     } catch (Error) {
         if (
             Error.code === "auth/user-not-found" ||
@@ -1574,20 +1624,19 @@ ProfileForm.addEventListener("submit", async (Event) => {
     Event.preventDefault();
 
     if (!CurrentUser) {
-        ProfileMessage.textContent = "Please Sign In Again.";
+        SetProfileMessage("Please Sign In Again.");
         return;
     }
 
     const Username = ProfileUsername.value.trim().toLowerCase();
     const DisplayName = ProfileDisplayName.value.trim();
 
-    ProfileMessage.textContent = "";
-    ProfileMessage.style.color = "";
+    SetProfileMessage("");
 
     const ValidationMessage = ValidateProfile(Username, DisplayName);
 
     if (ValidationMessage) {
-        ProfileMessage.textContent = ValidationMessage;
+        SetProfileMessage(ValidationMessage);
         return;
     }
 
@@ -1600,7 +1649,7 @@ ProfileForm.addEventListener("submit", async (Event) => {
         let UpdatedAvatarUrl = CurrentAvatarUrl;
 
         if (SelectedAvatarFile) {
-            ProfileMessage.textContent = "Uploading Profile Picture...";
+            SetProfileMessage("Uploading Profile Picture...", true);
             UpdatedAvatarUrl = await UploadAvatar(SelectedAvatarFile, User);
         }
 
@@ -1611,8 +1660,7 @@ ProfileForm.addEventListener("submit", async (Event) => {
                 throw new Error("ProfileNotFound");
             }
 
-            const CurrentProfile = ProfileSnapshot.data();
-            const PreviousUsername = CurrentProfile.Username.toLowerCase();
+            const PreviousUsername = ProfileSnapshot.data().Username.toLowerCase();
 
             const PreviousUsernameRef = doc(Db, "Usernames", PreviousUsername);
             const NewUsernameRef = doc(Db, "Usernames", Username);
@@ -1674,34 +1722,35 @@ ProfileForm.addEventListener("submit", async (Event) => {
         RevokeCropPreviewUrl();
         SetAvatarPreview(CurrentAvatarUrl);
 
+        CurrentProfile = UpdatedProfile;
         ProfileCache.set(User.uid, UpdatedProfile);
         UpdateMessageProfiles(User.uid);
 
-        AuthenticatedMessage.textContent = `Signed In As ${Username}`;
-        ProfileMessage.style.color = "#8fbd99";
-        ProfileMessage.textContent = "Your Profile Has Been Updated.";
+        AuthenticatedMessage.textContent = `Signed In As @${Username}`;
+        SetProfileMessage("Your Profile Has Been Updated.", true);
     } catch (Error) {
-        ProfileMessage.style.color = "#e18a8a";
-        ProfileMessage.textContent = GetUsernameErrorMessage(Error);
+        SetProfileMessage(GetUsernameErrorMessage(Error));
     } finally {
         SetButtonState(SaveProfileButton, false, "Save Changes");
     }
 });
 
 async function SignOutUser() {
+    SetButtonState(ChatSignOutButton, true, "Signing Out...");
+
     try {
         StopPresence();
         await signOut(Auth);
     } catch (Error) {
         UpdateChatStatus(`Unable To Sign Out: ${Error.code || Error.message}`);
+
+        if (CurrentUser && !MessageInput.disabled) {
+            StartPresence(CurrentUser);
+        }
+    } finally {
+        SetButtonState(ChatSignOutButton, false, "Sign Out");
     }
 }
-
-SignOutButton.addEventListener("click", async () => {
-    SetButtonState(SignOutButton, true, "Signing Out...");
-    await SignOutUser();
-    SetButtonState(SignOutButton, false, "Sign Out");
-});
 
 ChatSignOutButton.addEventListener("click", SignOutUser);
 
@@ -1713,7 +1762,7 @@ MessageInput.addEventListener("input", () => {
 });
 
 MessageInput.addEventListener("keydown", (Event) => {
-    if (Event.key === "Enter" && !Event.shiftKey) {
+    if (Event.key === "Enter" && !Event.shiftKey && !Event.isComposing) {
         Event.preventDefault();
         ChatComposer.requestSubmit();
     }
@@ -1764,12 +1813,12 @@ onAuthStateChanged(Auth, async (User) => {
         StopChat();
 
         CurrentUser = null;
+        CurrentProfile = null;
         CurrentAvatarUrl = "";
-        SelectedAvatarFile = null;
+        ResetProfileForm();
 
-        ProfileAvatarFile.value = "";
-        RevokeCropPreviewUrl();
-        CloseAvatarCrop();
+        MessageInput.value = "";
+        MessageInput.style.height = "36px";
 
         ClearReply();
 

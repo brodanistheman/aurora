@@ -87,7 +87,7 @@
         </section>
 
         <section class="AuthContainer" hidden>
-            <div class="AuthModal ProfileModal">
+            <div class="AuthModal">
                 <div id="SignInView" class="AuthView">
                     <div class="AuthHeading">
                         <h1>Sign In</h1>
@@ -95,27 +95,31 @@
                     </div>
 
                     <form id="SignInForm" class="AuthForm">
-                        <label for="SignInEmail">Email Address</label>
-                        <input
-                            id="SignInEmail"
-                            type="email"
-                            placeholder="Enter Your Email"
-                            autocomplete="email"
-                            required
-                        >
+                        <div class="Field">
+                            <label for="SignInEmail">Email Address</label>
+                            <input
+                                id="SignInEmail"
+                                type="email"
+                                placeholder="Enter Your Email"
+                                autocomplete="email"
+                                required
+                            >
+                        </div>
 
-                        <label for="SignInPassword">Password</label>
-                        <input
-                            id="SignInPassword"
-                            type="password"
-                            placeholder="Enter Your Password"
-                            autocomplete="current-password"
-                            required
-                        >
+                        <div class="Field">
+                            <label for="SignInPassword">Password</label>
+                            <input
+                                id="SignInPassword"
+                                type="password"
+                                placeholder="Enter Your Password"
+                                autocomplete="current-password"
+                                required
+                            >
+                        </div>
 
                         <p id="SignInMessage" class="Message" aria-live="polite"></p>
 
-                        <button id="SignInButton" type="submit">Sign In</button>
+                        <button id="SignInButton" class="PrimaryButton" type="submit">Sign In</button>
                     </form>
 
                     <p class="AuthSwitch">
@@ -131,58 +135,68 @@
                     </div>
 
                     <form id="SignUpForm" class="AuthForm">
-                        <label for="SignUpUsername">Username</label>
-                        <input
-                            id="SignUpUsername"
-                            type="text"
-                            placeholder="Enter A Username"
-                            minlength="3"
-                            maxlength="20"
-                            autocomplete="username"
-                            required
-                        >
+                        <div class="Field">
+                            <label for="SignUpUsername">Username</label>
+                            <input
+                                id="SignUpUsername"
+                                type="text"
+                                placeholder="Enter A Username"
+                                minlength="3"
+                                maxlength="20"
+                                autocomplete="username"
+                                required
+                            >
+                        </div>
 
-                        <label for="SignUpDisplayName">Display Name</label>
-                        <input
-                            id="SignUpDisplayName"
-                            type="text"
-                            placeholder="Enter A Display Name"
-                            maxlength="32"
-                            required
-                        >
+                        <div class="Field">
+                            <label for="SignUpDisplayName">Display Name</label>
+                            <input
+                                id="SignUpDisplayName"
+                                type="text"
+                                placeholder="Enter A Display Name"
+                                maxlength="32"
+                                required
+                            >
+                        </div>
 
-                        <label for="SignUpEmail">Email Address</label>
-                        <input
-                            id="SignUpEmail"
-                            type="email"
-                            placeholder="Enter Your Email"
-                            autocomplete="email"
-                            required
-                        >
+                        <div class="Field">
+                            <label for="SignUpEmail">Email Address</label>
+                            <input
+                                id="SignUpEmail"
+                                type="email"
+                                placeholder="Enter Your Email"
+                                autocomplete="email"
+                                required
+                            >
+                        </div>
 
-                        <label for="SignUpPassword">Password</label>
-                        <input
-                            id="SignUpPassword"
-                            type="password"
-                            placeholder="Create A Password"
-                            minlength="8"
-                            autocomplete="new-password"
-                            required
-                        >
+                        <div class="Field">
+                            <label for="SignUpPassword">Password</label>
+                            <input
+                                id="SignUpPassword"
+                                type="password"
+                                placeholder="Create A Password"
+                                minlength="8"
+                                autocomplete="new-password"
+                                required
+                            >
+                        </div>
 
-                        <label for="ConfirmPassword">Confirm Password</label>
-                        <input
-                            id="ConfirmPassword"
-                            type="password"
-                            placeholder="Confirm Your Password"
-                            minlength="8"
-                            autocomplete="new-password"
-                            required
-                        >
+                        <div class="Field">
+                            <label for="ConfirmPassword">Confirm Password</label>
+                            <input
+                                id="ConfirmPassword"
+                                type="password"
+                                placeholder="Confirm Your Password"
+                                minlength="8"
+                                autocomplete="new-password"
+                                required
+                            >
+                        </div>
 
                         <p id="SignUpMessage" class="Message" aria-live="polite"></p>
 
-                        <button id="SignUpButton" type="submit">Create Account</button>
+                        <button id="SignUpButton" class="PrimaryButton" type="submit">Create Account</button>
                     </form>
 
                     <p class="AuthSwitch">
@@ -192,42 +206,40 @@
                 </div>
 
                 <div id="AuthenticatedView" class="AuthView" hidden>
-                    <div class="ProfileModalHeader">
+                    <div class="ModalHeader">
                         <div class="AuthHeading">
                             <h1>Profile Settings</h1>
                             <p id="AuthenticatedMessage"></p>
                         </div>
 
-                        <button id="CloseProfileSettings" type="button" aria-label="Close Settings">×</button>
+                        <button id="CloseProfileSettings" class="ModalClose" type="button" aria-label="Close Settings">×</button>
                     </div>
 
-                    <div class="ProfileSection">
-                        <div class="ProfileHeading">
-                            <h2>Customize Your Profile</h2>
-                            <p>Update Your Aurora Profile Information.</p>
-                        </div>
-
-                        <form id="ProfileForm" class="AuthForm">
-                            <div class="ProfileAvatarSection">
+                    <form id="ProfileForm" class="AuthForm">
+                        <div class="ProfileAvatarSection">
+                            <div class="ProfileAvatarFrame">
                                 <img
                                     id="ProfileAvatarPreview"
                                     class="ProfileAvatarPreview"
                                     alt="Profile Avatar"
                                     hidden
                                 >
-
-                                <div class="ProfileAvatarControls">
-                                    <label for="ProfileAvatarFile">Profile Picture</label>
-                                    <input
-                                        id="ProfileAvatarFile"
-                                        class="ProfileAvatarFile"
-                                        type="file"
-                                        accept="image/jpeg,image/png,image/webp,image/gif"
-                                    >
-                                    <p class="ProfileAvatarHint">JPG, PNG, WebP, Or GIF. Maximum Size: 5 MB.</p>
-                                </div>
                             </div>
 
+                            <div class="ProfileAvatarControls">
+                                <input
+                                    id="ProfileAvatarFile"
+                                    class="ProfileAvatarFile"
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp,image/gif"
+                                    aria-describedby="ProfileAvatarHint"
+                                >
+                                <label class="ProfileAvatarButton" for="ProfileAvatarFile">Change Picture</label>
+                                <p id="ProfileAvatarHint" class="ProfileAvatarHint">JPG, PNG, WebP, Or GIF. Up To 5 MB.</p>
+                            </div>
+                        </div>
+
+                        <div class="Field">
                             <label for="ProfileUsername">Username</label>
                             <input
                                 id="ProfileUsername"
@@ -237,7 +249,9 @@
                                 autocomplete="username"
                                 required
                             >
+                        </div>
 
+                        <div class="Field">
                             <label for="ProfileDisplayName">Display Name</label>
                             <input
                                 id="ProfileDisplayName"
@@ -245,27 +259,25 @@
                                 maxlength="32"
                                 required
                             >
+                        </div>
 
-                            <p id="ProfileMessage" class="Message" aria-live="polite"></p>
+                        <p id="ProfileMessage" class="Message" aria-live="polite"></p>
 
-                            <button id="SaveProfileButton" type="submit">Save Changes</button>
-                        </form>
-                    </div>
-
-                    <button id="SignOutButton" type="button">Sign Out</button>
+                        <button id="SaveProfileButton" class="PrimaryButton" type="submit">Save Changes</button>
+                    </form>
                 </div>
             </div>
         </section>
 
         <section id="AvatarCropModal" class="AvatarCropModal" role="dialog" aria-modal="true" aria-labelledby="AvatarCropTitle" hidden>
             <div class="AvatarCropContent">
-                <div class="AvatarCropHeader">
+                <div class="ModalHeader">
                     <div>
                         <h2 id="AvatarCropTitle">Adjust Profile Picture</h2>
                         <p>Drag To Reposition Your Image.</p>
                     </div>
 
-                    <button class="AvatarCropClose" type="button" aria-label="Close Crop Editor">×</button>
+                    <button class="ModalClose AvatarCropClose" type="button" aria-label="Close Crop Editor">×</button>
                 </div>
 
                 <div class="AvatarCropViewport">

@@ -1,3 +1,12 @@
+:root {
+    --ModalWidth: 400px;
+    --ModalPadding: 32px;
+    --ModalGap: 24px;
+    --FieldGap: 16px;
+    --ControlHeight: 44px;
+    color-scheme: dark;
+}
+
 * {
     box-sizing: border-box;
 }
@@ -56,6 +65,7 @@ button:disabled {
     flex-direction: column;
     width: 100%;
     height: 100vh;
+    height: 100dvh;
     min-height: 400px;
     background: #000;
 }
@@ -238,7 +248,6 @@ button:disabled {
     padding: 7px 10px;
     border-left: 2px solid #555;
     background: #0c0c0c;
-    cursor: pointer;
 }
 
 .MessageReply span {
@@ -339,140 +348,181 @@ button:disabled {
     background: #d2d2d2;
 }
 
-.AuthContainer {
+.AuthContainer,
+.AvatarCropModal {
     position: fixed;
     inset: 0;
-    z-index: 10;
     display: flex;
-    align-items: center;
-    justify-content: center;
     overflow-x: hidden;
     overflow-y: auto;
-    padding: 24px;
-    background: rgba(0, 0, 0, 0.88);
+    padding: 16px;
     scrollbar-width: none;
 }
 
-.AuthContainer::-webkit-scrollbar {
+.AuthContainer {
+    z-index: 10;
+    background: rgba(0, 0, 0, 0.88);
+}
+
+.AvatarCropModal {
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.92);
+}
+
+.AuthContainer::-webkit-scrollbar,
+.AvatarCropModal::-webkit-scrollbar {
     display: none;
-    width: 0;
-    height: 0;
 }
 
-.AuthContainer.SignUpMode {
-    align-items: flex-start;
-}
-
-.AuthModal {
+.AuthModal,
+.AvatarCropContent {
     width: 100%;
-    max-width: 420px;
+    max-width: var(--ModalWidth);
     margin: auto;
-    padding: 36px;
+    padding: var(--ModalPadding);
+    border: 1px solid #1c1c1c;
     background: #0b0b0b;
-    flex-shrink: 0;
-}
-
-.AuthContainer.SignUpMode .AuthModal {
-    margin: 24px auto;
-}
-
-.ProfileModal {
-    padding-top: 20px;
-}
-
-.ProfileModal .AuthHeading {
-    margin-bottom: 0;
 }
 
 .AuthView {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ModalGap);
     width: 100%;
 }
 
-.AuthHeading {
-    margin-bottom: 30px;
+.ModalHeader {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
 }
 
-.AuthHeading h1 {
-    margin: 0 0 10px;
-    font-size: 25px;
-    font-weight: 500;
-    letter-spacing: -0.8px;
+.AvatarCropContent {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ModalGap);
 }
 
-.AuthHeading p {
+.AuthHeading,
+.ModalHeader > div {
+    min-width: 0;
+}
+
+.AuthHeading h1,
+.ModalHeader h2 {
     margin: 0;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 28px;
+    letter-spacing: -0.4px;
+}
+
+.AuthHeading p,
+.ModalHeader p {
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
     color: #858585;
-    font-size: 14px;
-    line-height: 1.6;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.ModalClose {
+    display: grid;
+    flex: 0 0 32px;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    margin: -2px -9px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #888;
+    font-size: 24px;
+    line-height: 1;
+}
+
+.ModalClose:hover {
+    background: #171717;
+    color: #ededed;
 }
 
 .AuthForm {
     display: flex;
     flex-direction: column;
-    gap: 11px;
+    gap: var(--FieldGap);
 }
 
-.AuthForm label {
-    margin-top: 9px;
+.Field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.Field label {
     color: #c8c8c8;
     font-size: 13px;
     font-weight: 500;
+    line-height: 18px;
 }
 
-.AuthForm input:not([type="file"]) {
+.Field input {
     width: 100%;
-    height: 46px;
-    padding: 0 13px;
+    height: var(--ControlHeight);
+    padding: 0 12px;
     border: 1px solid #242424;
     border-radius: 0;
     outline: none;
-    background: #090909;
+    background: #070707;
     color: #ededed;
     transition: border-color 150ms ease;
 }
 
-.AuthForm input:not([type="file"])::placeholder {
+.Field input::placeholder {
     color: #606060;
 }
 
-.AuthForm input:not([type="file"]):focus {
+.Field input:focus {
     border-color: #777;
 }
 
-.AuthForm button,
-#SignOutButton {
-    width: 100%;
-    height: 46px;
-    margin-top: 15px;
-    border: none;
+.PrimaryButton,
+.AvatarCropActions button {
+    height: var(--ControlHeight);
+    border: 0;
     border-radius: 0;
-    background: #ededed;
-    color: #000;
+    font-size: 13px;
     font-weight: 600;
     transition: background 150ms ease;
 }
 
-.AuthForm button:hover,
-#SignOutButton:hover {
+.PrimaryButton {
+    width: 100%;
+    margin-top: calc(var(--ModalGap) - var(--FieldGap));
+}
+
+.PrimaryButton,
+.AvatarCropSave {
+    background: #ededed;
+    color: #000;
+}
+
+.PrimaryButton:hover,
+.AvatarCropSave:hover {
     background: #d2d2d2;
 }
 
-.AuthForm button:disabled,
-#SignOutButton:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
-}
-
 .AuthSwitch {
-    margin-top: 25px;
+    margin: 0;
     color: #858585;
     text-align: center;
     font-size: 13px;
+    line-height: 20px;
 }
 
 .AuthSwitch button {
     padding: 0;
-    border: none;
+    border: 0;
     background: none;
     color: #ededed;
     font-weight: 500;
@@ -483,170 +533,87 @@ button:disabled {
 }
 
 .Message {
-    min-height: 18px;
-    margin: 4px 0 0;
+    margin: 0;
     color: #e18a8a;
     font-size: 12px;
-    line-height: 1.5;
+    line-height: 18px;
 }
 
-.ProfileModalHeader {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 15px;
+.Message:empty {
+    position: absolute;
 }
 
-.ProfileModalHeader > button {
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: #888;
-    font-size: 23px;
-}
-
-.ProfileModalHeader > button:hover {
-    color: #ededed;
-}
-
-.ProfileSection {
-    margin-top: 16px;
-    padding-top: 16px;
-    border-top: 1px solid #242424;
-}
-
-.ProfileHeading {
-    margin-bottom: 20px;
-}
-
-.ProfileHeading h2 {
-    margin: 0 0 8px;
-    font-size: 17px;
-    font-weight: 500;
-}
-
-.ProfileHeading p {
-    margin: 0;
-    color: #858585;
-    font-size: 13px;
-    line-height: 1.6;
+.Message.Success {
+    color: #8fbd99;
 }
 
 .ProfileAvatarSection {
     display: flex;
     align-items: center;
     gap: 16px;
-    margin-bottom: 10px;
+    padding: var(--ModalGap) 0 calc(var(--ModalGap) - var(--FieldGap));
+    border-top: 1px solid #1c1c1c;
+}
+
+.ProfileAvatarFrame {
+    flex: 0 0 72px;
+    width: 72px;
+    height: 72px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #171717;
 }
 
 .ProfileAvatarPreview {
-    flex: 0 0 76px;
-    width: 76px;
-    height: 76px;
-    border-radius: 50%;
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
-    background: #171717;
 }
 
 .ProfileAvatarControls {
     display: flex;
-    flex: 1;
     flex-direction: column;
-    min-width: 0;
+    align-items: flex-start;
     gap: 8px;
-}
-
-.ProfileAvatarControls label {
-    margin: 0;
+    min-width: 0;
 }
 
 .ProfileAvatarFile {
-    width: 100%;
-    color: #aaa;
-    font-size: 11px;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
 }
 
-.ProfileAvatarFile::file-selector-button {
-    margin-right: 10px;
-    padding: 8px 10px;
-    border: 0;
-    background: #202020;
+.ProfileAvatarButton {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 16px;
+    background: #1c1c1c;
     color: #ededed;
-    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
     cursor: pointer;
+    transition: background 150ms ease;
 }
 
-.ProfileAvatarFile::file-selector-button:hover {
-    background: #2a2a2a;
+.ProfileAvatarButton:hover {
+    background: #282828;
+}
+
+.ProfileAvatarFile:focus-visible + .ProfileAvatarButton {
+    outline: 2px solid #ededed;
+    outline-offset: 2px;
 }
 
 .ProfileAvatarHint {
     margin: 0;
-    color: #666;
-    font-size: 10px;
-    line-height: 1.5;
-}
-
-#SignOutButton {
-    margin-top: 18px;
-}
-
-.AvatarCropModal {
-    position: fixed;
-    inset: 0;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow-y: auto;
-    padding: 20px;
-    background: rgba(0, 0, 0, 0.92);
-}
-
-.AvatarCropContent {
-    width: 100%;
-    max-width: 360px;
-    margin: auto;
-    padding: 24px;
-    background: #0b0b0b;
-}
-
-.AvatarCropHeader {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 20px;
-}
-
-.AvatarCropHeader h2 {
-    margin: 0 0 7px;
-    font-size: 17px;
-    font-weight: 500;
-}
-
-.AvatarCropHeader p {
-    margin: 0;
-    color: #858585;
+    color: #707070;
     font-size: 11px;
-    line-height: 1.5;
-}
-
-.AvatarCropClose {
-    flex: 0 0 28px;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: #888;
-    font-size: 23px;
-}
-
-.AvatarCropClose:hover {
-    color: #ededed;
+    line-height: 16px;
 }
 
 .AvatarCropViewport {
@@ -677,57 +644,37 @@ button:disabled {
 
 .AvatarCropZoomControl {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-top: 22px;
+    align-items: center;
+    gap: 16px;
 }
 
 .AvatarCropZoomControl label {
     color: #c8c8c8;
-    font-size: 12px;
+    font-size: 13px;
+    font-weight: 500;
 }
 
 #AvatarCropZoom {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
     accent-color: #ededed;
     cursor: pointer;
 }
 
 .AvatarCropActions {
-    display: flex;
-    gap: 10px;
-    margin-top: 22px;
-}
-
-.AvatarCropActions button {
-    flex: 1;
-    height: 40px;
-    border: 0;
-    font-size: 12px;
-    font-weight: 500;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
 }
 
 .AvatarCropCancel {
-    background: #202020;
-    color: #ccc;
+    background: #1c1c1c;
+    color: #ededed;
 }
 
 .AvatarCropCancel:hover {
-    background: #2a2a2a;
-}
-
-.AvatarCropSave {
-    background: #ededed;
-    color: #000;
-}
-
-.AvatarCropSave:hover {
-    background: #d2d2d2;
-}
-
-.AvatarCropSave:disabled {
-    cursor: not-allowed;
-    opacity: 0.55;
+    background: #282828;
 }
 
 [hidden] {
@@ -735,6 +682,10 @@ button:disabled {
 }
 
 @media (max-width: 600px) {
+    :root {
+        --ModalPadding: 24px;
+    }
+
     .ChatHeader {
         min-height: 60px;
         padding: 0 14px;
@@ -762,23 +713,7 @@ button:disabled {
         opacity: 1;
     }
 
-    .AuthContainer {
-        padding: 16px;
-    }
-
-    .AuthModal {
-        padding: 28px 22px;
-    }
-
-    .ProfileModal {
-        padding-top: 16px;
-    }
-
-    .AuthContainer.SignUpMode .AuthModal {
-        margin: 16px auto;
-    }
-
-    .AvatarCropContent {
-        padding: 20px;
+    .Field input {
+        font-size: 16px;
     }
 }
