@@ -1,4 +1,4 @@
-import { Auth, Db } from "./firebase.js";
+import { Auth, Db, RealtimeDb } from "./firebase.js";
 
 import {
     createUserWithEmailAndPassword,
@@ -24,6 +24,16 @@ import {
     addDoc,
     deleteDoc
 } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+
+import {
+    ref as DatabaseRef,
+    push as DatabasePush,
+    onValue as OnDatabaseValue,
+    onDisconnect,
+    set as SetDatabaseValue,
+    remove as RemoveDatabaseValue,
+    serverTimestamp as DatabaseServerTimestamp
+} from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
 
 const AuthContainer = document.querySelector(".AuthContainer");
 
@@ -80,6 +90,14 @@ let HasMoreMessages = true;
 let OldestLoadedSnapshot = null;
 let InitialMessagesLoaded = false;
 let ChatUnsubscribe = null;
+let PresenceConnectedUnsubscribe = null;
+let PresenceConnectionRef = null;
+let PresenceUserId = null;
+let PresenceInactivityTimeout = null;
+let PresenceLastActiveWriteAt = 0;
+let PresenceLastPointerMoveAt = 0;
+let CurrentPresenceStatus = null;
+let PresenceActivityListenersAttached = false;
 
 const MessagesById = new Map();
 const MessageElements = new Map();
@@ -507,6 +525,222 @@ async function ConfirmMessageRemoval(MessageId) {
     }
 }
 
+function SetPresenceStatus(Status) {
+    if (
+        !PresenceConnectionRef ||
+        !CurrentUser ||
+        PresenceUserId !== CurrentUser.uid ||
+        CurrentPresenceStatus === Status
+    ) {
+        return;
+    }
+
+    CurrentPresenceStatus = Status;
+
+    SetDatabaseValue(PresenceConnectionRef, {
+        Status: Status,
+        LastChanged: DatabaseServerTimestamp()
+    }).catch(() => {});
+}
+
+function UpdateLastActive() {
+    if (!CurrentUser) return;
+
+    const Now = Date.now();
+
+    if (Now - PresenceLastActiveWriteAt < 60000) {
+        return;
+    }
+
+    PresenceLastActiveWriteAt = Now;
+
+    updateDoc(doc(Db, "Users", CurrentUser.uid), {
+        LastActive: serverTimestamp()
+    }).catch(() => {
+        PresenceLastActiveWriteAt = 0;
+    });
+}
+
+function ClearPresenceInactivityTimeout() {
+    if (PresenceInactivityTimeout) {
+        window.clearTimeout(PresenceInactivityTimeout);
+        PresenceInactivityTimeout = null;
+    }
+}
+
+function SchedulePresenceAway() {
+    ClearPresenceInactivityTimeout();
+
+    if (document.hidden || !PresenceConnectionRef) {
+        return;
+    }
+
+    PresenceInactivityTimeout = window.setTimeout(() => {
+        SetPresenceStatus("Away");
+        PresenceInactivityTimeout = null;
+    }, 60000);
+}
+
+function HandleSiteActivity(Event) {
+    if (!CurrentUser || document.hidden) {
+        return;
+    }
+
+    if (Event?.type === "pointermove") {
+        const Now = Date.now();
+
+        if (Now - PresenceLastPointerMoveAt < 1500) {
+            return;
+        }
+
+        PresenceLastPointerMoveAt = Now;
+    }
+
+    UpdateLastActive();
+    SetPresenceStatus("Online");
+    SchedulePresenceAway();
+}
+
+function HandleVisibilityChange() {
+    if (document.hidden) {
+        ClearPresenceInactivityTimeout();
+        SetPresenceStatus("Away");
+        return;
+    }
+
+    HandleSiteActivity();
+}
+
+function AttachPresenceActivityListeners() {
+    if (PresenceActivityListenersAttached) return;
+
+    document.addEventListener("pointerdown", HandleSiteActivity, true);
+    document.addEventListener("pointermove", HandleSiteActivity, true);
+    document.addEventListener("keydown", HandleSiteActivity, true);
+    document.addEventListener("click", HandleSiteActivity, true);
+    document.addEventListener("scroll", HandleSiteActivity, true);
+    document.addEventListener("wheel", HandleSiteActivity, true);
+    document.addEventListener("touchstart", HandleSiteActivity, true);
+    document.addEventListener("visibilitychange", HandleVisibilityChange);
+
+    PresenceActivityListenersAttached = true;
+}
+
+function RemovePresenceActivityListeners() {
+    if (!PresenceActivityListenersAttached) return;
+
+    document.removeEventListener("pointerdown", HandleSiteActivity, true);
+    document.removeEventListener("pointermove", HandleSiteActivity, true);
+    document.removeEventListener("keydown", HandleSiteActivity, true);
+    document.removeEventListener("click", HandleSiteActivity, true);
+    document.removeEventListener("scroll", HandleSiteActivity, true);
+    document.removeEventListener("wheel", HandleSiteActivity, true);
+    document.removeEventListener("touchstart", HandleSiteActivity, true);
+    document.removeEventListener("visibilitychange", HandleVisibilityChange);
+
+    PresenceActivityListenersAttached = false;
+}
+
+function StartPresence(User) {
+    if (PresenceUserId === User.uid && PresenceConnectedUnsubscribe) {
+        return;
+    }
+
+    StopPresence();
+
+    PresenceUserId = User.uid;
+    AttachPresenceActivityListeners();
+
+    const ConnectedRef = DatabaseRef(RealtimeDb, ".info/connected");
+
+    PresenceConnectedUnsubscribe = OnDatabaseValue(
+        ConnectedRef,
+        async (Snapshot) => {
+            if (Snapshot.val() !== true) {
+                PresenceConnectionRef = null;
+                CurrentPresenceStatus = null;
+                ClearPresenceInactivityTimeout();
+                return;
+            }
+
+            if (
+                PresenceConnectionRef ||
+                PresenceUserId !== User.uid ||
+                CurrentUser?.uid !== User.uid
+            ) {
+                return;
+            }
+
+            const UserConnectionsRef = DatabaseRef(
+                RealtimeDb,
+                `Presence/${User.uid}`
+            );
+
+            const NewConnectionRef = DatabasePush(UserConnectionsRef);
+            PresenceConnectionRef = NewConnectionRef;
+
+            const InitialStatus = document.hidden ? "Away" : "Online";
+
+            try {
+                await onDisconnect(NewConnectionRef).remove();
+
+                if (
+                    PresenceUserId !== User.uid ||
+                    CurrentUser?.uid !== User.uid ||
+                    PresenceConnectionRef !== NewConnectionRef
+                ) {
+                    await RemoveDatabaseValue(NewConnectionRef).catch(() => {});
+                    return;
+                }
+
+                await SetDatabaseValue(NewConnectionRef, {
+                    Status: InitialStatus,
+                    LastChanged: DatabaseServerTimestamp()
+                });
+
+                CurrentPresenceStatus = InitialStatus;
+
+                if (InitialStatus === "Online") {
+                    SchedulePresenceAway();
+                }
+            } catch (Error) {
+                if (PresenceConnectionRef === NewConnectionRef) {
+                    PresenceConnectionRef = null;
+                    CurrentPresenceStatus = null;
+                }
+            }
+        }
+    );
+
+    UpdateLastActive();
+
+    if (!document.hidden) {
+        SchedulePresenceAway();
+    }
+}
+
+function StopPresence() {
+    if (PresenceConnectedUnsubscribe) {
+        PresenceConnectedUnsubscribe();
+        PresenceConnectedUnsubscribe = null;
+    }
+
+    ClearPresenceInactivityTimeout();
+    RemovePresenceActivityListeners();
+
+    const PreviousConnectionRef = PresenceConnectionRef;
+
+    PresenceConnectionRef = null;
+    PresenceUserId = null;
+    CurrentPresenceStatus = null;
+    PresenceLastActiveWriteAt = 0;
+    PresenceLastPointerMoveAt = 0;
+
+    if (PreviousConnectionRef) {
+        RemoveDatabaseValue(PreviousConnectionRef).catch(() => {});
+    }
+}
+
 function UpdateChatStatus(Text) {
     ChatStatus.textContent = Text;
     ChatStatus.hidden = !Text;
@@ -765,6 +999,10 @@ async function DeleteMessage(MessageId) {
 }
 
 async function LoadAuthenticatedUser(User) {
+    if (PresenceUserId && PresenceUserId !== User.uid) {
+        StopPresence();
+    }
+
     CurrentUser = User;
 
     try {
@@ -784,10 +1022,6 @@ async function LoadAuthenticatedUser(User) {
 
         const ProfileData = ProfileSnapshot.data();
 
-        updateDoc(UserRef, {
-            LastActive: serverTimestamp()
-        }).catch(() => {});
-
         ProfileUsername.value = ProfileData.Username || "";
         ProfileDisplayName.value = ProfileData.DisplayName || "";
 
@@ -802,7 +1036,9 @@ async function LoadAuthenticatedUser(User) {
         ChatContainer.hidden = false;
 
         StartChat();
+        StartPresence(User);
     } catch (Error) {
+        StopPresence();
         AuthenticatedMessage.textContent = GetUsernameErrorMessage(Error);
         ShowView("Authenticated");
         AuthContainer.hidden = false;
@@ -1058,6 +1294,7 @@ ProfileForm.addEventListener("submit", async (Event) => {
 
 async function SignOutUser() {
     try {
+        StopPresence();
         await signOut(Auth);
     } catch (Error) {
         UpdateChatStatus(`Unable To Sign Out: ${Error.code || Error.message}`);
@@ -1127,6 +1364,7 @@ onAuthStateChanged(Auth, async (User) => {
     if (User) {
         await LoadAuthenticatedUser(User);
     } else {
+        StopPresence();
         StopChat();
 
         CurrentUser = null;

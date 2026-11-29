@@ -5,10 +5,14 @@ import {
     persistentLocalCache,
     getFirestore
 } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+import {
+    getDatabase
+} from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
 
 const FirebaseConfig = {
     apiKey: "AIzaSyArnOQVJSyA_AgWcMpSr8rmxxmt3yK4RfA",
     authDomain: "aurora-fc20f.firebaseapp.com",
+    databaseURL: "https://aurora-fc20f-default-rtdb.firebaseio.com",
     projectId: "aurora-fc20f",
     storageBucket: "aurora-fc20f.firebasestorage.app",
     messagingSenderId: "131512476027",
@@ -18,6 +22,7 @@ const FirebaseConfig = {
 const FirebaseApp = initializeApp(FirebaseConfig);
 
 const Auth = getAuth(FirebaseApp);
+const RealtimeDb = getDatabase(FirebaseApp);
 
 let Db;
 
@@ -29,4 +34,4 @@ try {
     Db = getFirestore(FirebaseApp);
 }
 
-export { Auth, Db };
+export { Auth, Db, RealtimeDb };
