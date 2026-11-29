@@ -22,8 +22,8 @@
                 </div>
 
                 <div class="ChatHeaderActions">
-                    <button id="ProfileSettingsButton" type="button">Profile Settings</button>
-                    <button id="ChatSignOutButton" type="button">Sign Out</button>
+                    <button id="ProfileSettingsButton" class="Button Secondary" type="button">Profile Settings</button>
+                    <button id="ChatSignOutButton" class="Button Secondary" type="button">Sign Out</button>
                 </div>
             </header>
 
@@ -78,7 +78,7 @@
                             maxlength="10000"
                         ></textarea>
 
-                        <button id="SendMessageButton" class="SendMessageButton" type="submit">
+                        <button id="SendMessageButton" class="Button Primary SendMessageButton" type="submit">
                             Send
                         </button>
                     </div>
@@ -119,7 +119,7 @@
 
                         <p id="SignInMessage" class="Message" aria-live="polite"></p>
 
-                        <button id="SignInButton" class="PrimaryButton" type="submit">Sign In</button>
+                        <button id="SignInButton" class="Button Primary FormButton" type="submit">Sign In</button>
                     </form>
 
                     <p class="AuthSwitch">
@@ -196,7 +196,7 @@
 
                         <p id="SignUpMessage" class="Message" aria-live="polite"></p>
 
-                        <button id="SignUpButton" class="PrimaryButton" type="submit">Create Account</button>
+                        <button id="SignUpButton" class="Button Primary FormButton" type="submit">Create Account</button>
                     </form>
 
                     <p class="AuthSwitch">
@@ -226,19 +226,13 @@
                                 >
                             </div>
 
-                            <div class="ProfileAvatarInfo">
-                                <p class="ProfileAvatarTitle">Avatar</p>
-                                <p id="ProfileAvatarHint" class="ProfileAvatarHint">Max 5 MB</p>
-                            </div>
-
                             <input
                                 id="ProfileAvatarFile"
                                 class="ProfileAvatarFile"
                                 type="file"
                                 accept="image/jpeg,image/png,image/webp,image/gif"
-                                aria-describedby="ProfileAvatarHint"
                             >
-                            <label class="ProfileAvatarButton" for="ProfileAvatarFile">Change</label>
+                            <label class="Button Secondary ProfileAvatarButton" for="ProfileAvatarFile">Change Picture</label>
                         </div>
 
                         <div class="Field">
@@ -265,7 +259,7 @@
 
                         <p id="ProfileMessage" class="Message" aria-live="polite"></p>
 
-                        <button id="SaveProfileButton" class="PrimaryButton" type="submit">Save Changes</button>
+                        <button id="SaveProfileButton" class="Button Primary FormButton" type="submit">Save Changes</button>
                     </form>
                 </div>
             </div>
@@ -275,32 +269,45 @@
             <div class="AvatarCropContent">
                 <div class="ModalHeader">
                     <div>
-                        <h2 id="AvatarCropTitle">Adjust Profile Picture</h2>
-                        <p>Drag To Reposition Your Image.</p>
+                        <h2 id="AvatarCropTitle">Edit Picture</h2>
+                        <p>Drag To Move. Scroll Or Pinch To Zoom.</p>
                     </div>
 
                     <button class="ModalClose AvatarCropClose" type="button" aria-label="Close Crop Editor">×</button>
                 </div>
 
-                <div class="AvatarCropViewport">
-                    <img class="AvatarCropImage" alt="Image Being Cropped" draggable="false">
+                <div class="AvatarCropViewport" tabindex="0" role="group" aria-label="Crop Area. Use Arrow Keys To Move And Plus Or Minus To Zoom.">
+                    <img class="AvatarCropImage" alt="" draggable="false" hidden>
+                    <div class="AvatarCropMask" aria-hidden="true"></div>
                 </div>
 
-                <div class="AvatarCropZoomControl">
-                    <label for="AvatarCropZoom">Zoom</label>
+                <div class="AvatarCropTools">
+                    <button class="Button Secondary IconButton AvatarCropZoomOut" type="button" aria-label="Zoom Out">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>
+                    </button>
+
                     <input
                         id="AvatarCropZoom"
                         type="range"
                         min="1"
-                        max="3"
-                        step="0.01"
+                        max="4"
+                        step="any"
                         value="1"
+                        aria-label="Zoom"
                     >
+
+                    <button class="Button Secondary IconButton AvatarCropZoomIn" type="button" aria-label="Zoom In">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>
+                    </button>
+
+                    <button class="Button Secondary IconButton AvatarCropRotate" type="button" aria-label="Rotate" title="Rotate">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95L19 9M19 4v5h-5"/></svg>
+                    </button>
                 </div>
 
                 <div class="AvatarCropActions">
-                    <button class="AvatarCropCancel" type="button">Cancel</button>
-                    <button class="AvatarCropSave" type="button">Use Image</button>
+                    <button class="Button Secondary AvatarCropCancel" type="button">Cancel</button>
+                    <button class="Button Primary AvatarCropSave" type="button">Use Image</button>
                 </div>
             </div>
         </section>

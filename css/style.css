@@ -1,9 +1,15 @@
 :root {
+    --Background: #000;
+    --Surface: #0b0b0b;
+    --Field: #070707;
+    --Raised: #1a1a1a;
+    --Hover: #262626;
+    --Border: #222;
+    --Text: #ededed;
+    --Muted: #858585;
+    --ControlHeight: 40px;
+    --Space: 24px;
     --ModalWidth: 400px;
-    --ModalPadding: 32px;
-    --ModalGap: 24px;
-    --FieldGap: 16px;
-    --ControlHeight: 44px;
     color-scheme: dark;
 }
 
@@ -26,18 +32,14 @@ html {
 html::-webkit-scrollbar,
 body::-webkit-scrollbar {
     display: none;
-    width: 0;
-    height: 0;
 }
 
 body {
     overflow-x: hidden;
-    overflow-y: auto;
-    background: #000;
-    color: #ededed;
+    background: var(--Background);
+    color: var(--Text);
     font-family: "Inter", sans-serif;
-    font-size: 14px;
-    font-weight: 400;
+    font-size: 13px;
     -webkit-font-smoothing: antialiased;
 }
 
@@ -53,7 +55,65 @@ button {
 
 button:disabled {
     cursor: not-allowed;
-    opacity: 0.55;
+    opacity: 0.5;
+}
+
+.Button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--ControlHeight);
+    padding: 0 16px;
+    border: 0;
+    border-radius: 0;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 150ms ease;
+}
+
+.Primary {
+    background: var(--Text);
+    color: #000;
+}
+
+.Primary:hover:enabled {
+    background: #d2d2d2;
+}
+
+.Secondary {
+    background: var(--Raised);
+    color: var(--Text);
+}
+
+.Secondary:hover:not(:disabled) {
+    background: var(--Hover);
+}
+
+.IconButton {
+    flex: 0 0 var(--ControlHeight);
+    width: var(--ControlHeight);
+    padding: 0;
+}
+
+.IconButton svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.Button:focus-visible,
+.ModalClose:focus-visible,
+#AvatarCropZoom:focus-visible,
+.AvatarCropViewport:focus-visible,
+.ProfileAvatarFile:focus-visible + .ProfileAvatarButton {
+    outline: 2px solid var(--Text);
+    outline-offset: 2px;
 }
 
 .Page {
@@ -67,64 +127,36 @@ button:disabled {
     height: 100vh;
     height: 100dvh;
     min-height: 400px;
-    background: #000;
-}
-
-.ChatContainer[hidden] {
-    display: none;
 }
 
 .ChatHeader {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 68px;
-    padding: 0 28px;
-    background: #080808;
-}
-
-.ChatBrand {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+    min-height: 64px;
+    padding: 0 var(--Space);
+    border-bottom: 1px solid var(--Border);
+    background: var(--Surface);
 }
 
 .ChatBrand h1 {
     margin: 0;
-    font-size: 19px;
+    font-size: 20px;
     font-weight: 500;
-    letter-spacing: -0.5px;
+    letter-spacing: -0.4px;
 }
 
 .ChatHeaderActions {
     display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.ChatHeaderActions button {
-    min-height: 34px;
-    padding: 0 13px;
-    border: 0;
-    background: #171717;
-    color: #d5d5d5;
-    font-size: 12px;
-    transition: background 150ms ease;
-}
-
-.ChatHeaderActions button:hover {
-    background: #242424;
+    gap: 8px;
 }
 
 .ChatMain {
     display: flex;
     flex: 1;
     flex-direction: column;
-    width: 100%;
-    max-width: none;
     min-height: 0;
-    margin: 0;
-    padding: 0 28px;
+    padding: 0 var(--Space);
 }
 
 .MessageList {
@@ -134,27 +166,15 @@ button:disabled {
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
-    padding: 24px 0;
+    padding: 16px 0;
     scrollbar-width: thin;
     scrollbar-color: #303030 transparent;
 }
 
-.MessageList::-webkit-scrollbar {
-    width: 6px;
-}
-
-.MessageList::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.MessageList::-webkit-scrollbar-thumb {
-    background: #303030;
-}
-
 .ChatStatus {
     margin: auto;
-    padding: 20px;
-    color: #777;
+    padding: 16px;
+    color: var(--Muted);
     font-size: 12px;
     text-align: center;
 }
@@ -166,12 +186,12 @@ button:disabled {
 }
 
 .MessageAvatar {
-    flex: 0 0 38px;
-    width: 38px;
-    height: 38px;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     object-fit: cover;
-    background: #171717;
+    background: var(--Raised);
 }
 
 .MessageBody {
@@ -188,31 +208,21 @@ button:disabled {
 }
 
 .MessageAuthor {
-    color: #ededed;
     font-size: 13px;
     font-weight: 600;
 }
 
-.MessageUsername {
-    color: #777;
+.MessageUsername,
+.MessageTimestamp,
+.MessageEdited {
+    color: var(--Muted);
     font-size: 11px;
 }
 
-.MessageTimestamp {
-    color: #666;
-    font-size: 10px;
-}
-
-.MessageEdited {
-    color: #777;
-    font-size: 10px;
-}
-
 .MessageContent {
-    margin-top: 5px;
+    margin-top: 4px;
     color: #d1d1d1;
-    font-size: 13px;
-    line-height: 1.65;
+    line-height: 20px;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
@@ -221,7 +231,7 @@ button:disabled {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
-    margin-top: 7px;
+    margin-top: 8px;
     opacity: 0;
     transition: opacity 120ms ease;
 }
@@ -235,40 +245,40 @@ button:disabled {
     padding: 0;
     border: 0;
     background: transparent;
-    color: #777;
-    font-size: 10px;
+    color: var(--Muted);
+    font-size: 11px;
 }
 
 .MessageActions button:hover {
-    color: #ededed;
+    color: var(--Text);
 }
 
 .MessageReply {
-    margin-bottom: 7px;
-    padding: 7px 10px;
+    margin: 4px 0 8px;
+    padding: 8px 12px;
     border-left: 2px solid #555;
-    background: #0c0c0c;
+    background: var(--Surface);
 }
 
-.MessageReply span {
-    display: block;
-    margin-bottom: 3px;
-    color: #888;
-    font-size: 10px;
-}
-
-.MessageReply p {
-    margin: 0;
-    overflow: hidden;
-    color: #aaa;
+.MessageReply span,
+.ReplyPreviewContent span {
+    color: var(--Muted);
     font-size: 11px;
+}
+
+.MessageReply p,
+.ReplyPreviewContent p {
+    margin: 4px 0 0;
+    overflow: hidden;
+    color: #bbb;
+    font-size: 12px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .ChatComposer {
     flex-shrink: 0;
-    padding: 12px 0 22px;
+    padding: 12px 0 var(--Space);
 }
 
 .ReplyPreview {
@@ -276,76 +286,51 @@ button:disabled {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 9px;
-    padding: 10px 12px;
-    background: #111;
+    margin-bottom: 8px;
+    padding: 12px;
+    border: 1px solid var(--Border);
+    background: var(--Surface);
 }
 
 .ReplyPreviewContent {
     min-width: 0;
 }
 
-.ReplyPreviewContent span {
-    color: #888;
-    font-size: 10px;
-}
-
-.ReplyPreviewContent p {
-    margin: 4px 0 0;
-    overflow: hidden;
-    color: #ccc;
-    font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .ReplyPreview > button {
     flex-shrink: 0;
     border: 0;
     background: transparent;
-    color: #888;
+    color: var(--Muted);
     font-size: 20px;
 }
 
 .ComposerControls {
     display: flex;
     align-items: flex-end;
-    gap: 10px;
-    padding: 10px;
-    background: #101010;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid var(--Border);
+    background: var(--Surface);
 }
 
 .ComposerControls textarea {
     flex: 1;
     min-width: 0;
-    min-height: 36px;
+    min-height: var(--ControlHeight);
     max-height: 160px;
-    padding: 9px 2px;
+    padding: 10px 8px;
     resize: none;
     border: 0;
     outline: none;
     background: transparent;
-    color: #ededed;
+    color: var(--Text);
     font-size: 13px;
-    line-height: 1.4;
+    line-height: 20px;
 }
 
-.ComposerControls textarea::placeholder {
-    color: #666;
-}
-
-.SendMessageButton {
-    flex: 0 0 64px;
-    height: 36px;
-    border: 0;
-    background: #ededed;
-    color: #000;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.SendMessageButton:hover {
-    background: #d2d2d2;
+.ComposerControls textarea::placeholder,
+.Field input::placeholder {
+    color: #606060;
 }
 
 .AuthContainer,
@@ -379,16 +364,16 @@ button:disabled {
     width: 100%;
     max-width: var(--ModalWidth);
     margin: auto;
-    padding: var(--ModalPadding);
-    border: 1px solid #1c1c1c;
-    background: #0b0b0b;
+    padding: var(--Space);
+    border: 1px solid var(--Border);
+    background: var(--Surface);
 }
 
-.AuthView {
+.AuthView,
+.AvatarCropContent {
     display: flex;
     flex-direction: column;
-    gap: var(--ModalGap);
-    width: 100%;
+    gap: var(--Space);
 }
 
 .ModalHeader {
@@ -396,12 +381,6 @@ button:disabled {
     align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
-}
-
-.AvatarCropContent {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ModalGap);
 }
 
 .AuthHeading,
@@ -422,8 +401,7 @@ button:disabled {
 .ModalHeader p {
     margin: 4px 0 0;
     overflow-wrap: anywhere;
-    color: #858585;
-    font-size: 13px;
+    color: var(--Muted);
     line-height: 20px;
 }
 
@@ -433,24 +411,24 @@ button:disabled {
     place-items: center;
     width: 32px;
     height: 32px;
-    margin: -2px -9px 0 0;
+    margin: -2px -8px 0 0;
     padding: 0;
     border: 0;
     background: transparent;
-    color: #888;
+    color: var(--Muted);
     font-size: 24px;
     line-height: 1;
 }
 
 .ModalClose:hover {
-    background: #171717;
-    color: #ededed;
+    background: var(--Raised);
+    color: var(--Text);
 }
 
 .AuthForm {
     display: flex;
     flex-direction: column;
-    gap: var(--FieldGap);
+    gap: 16px;
 }
 
 .Field {
@@ -461,62 +439,35 @@ button:disabled {
 
 .Field label {
     color: #c8c8c8;
-    font-size: 13px;
     font-weight: 500;
-    line-height: 18px;
+    line-height: 20px;
 }
 
 .Field input {
     width: 100%;
     height: var(--ControlHeight);
     padding: 0 12px;
-    border: 1px solid #242424;
+    border: 1px solid var(--Border);
     border-radius: 0;
     outline: none;
-    background: #070707;
-    color: #ededed;
+    background: var(--Field);
+    color: var(--Text);
     transition: border-color 150ms ease;
-}
-
-.Field input::placeholder {
-    color: #606060;
 }
 
 .Field input:focus {
     border-color: #777;
 }
 
-.PrimaryButton,
-.AvatarCropActions button {
-    height: var(--ControlHeight);
-    border: 0;
-    border-radius: 0;
-    font-size: 13px;
-    font-weight: 600;
-    transition: background 150ms ease;
-}
-
-.PrimaryButton {
+.FormButton {
     width: 100%;
-    margin-top: calc(var(--ModalGap) - var(--FieldGap));
-}
-
-.PrimaryButton,
-.AvatarCropSave {
-    background: #ededed;
-    color: #000;
-}
-
-.PrimaryButton:hover,
-.AvatarCropSave:hover {
-    background: #d2d2d2;
+    margin-top: 8px;
 }
 
 .AuthSwitch {
     margin: 0;
-    color: #858585;
+    color: var(--Muted);
     text-align: center;
-    font-size: 13px;
     line-height: 20px;
 }
 
@@ -524,7 +475,7 @@ button:disabled {
     padding: 0;
     border: 0;
     background: none;
-    color: #ededed;
+    color: var(--Text);
     font-weight: 500;
 }
 
@@ -536,7 +487,7 @@ button:disabled {
     margin: 0;
     color: #e18a8a;
     font-size: 12px;
-    line-height: 18px;
+    line-height: 20px;
 }
 
 .Message:empty {
@@ -552,18 +503,15 @@ button:disabled {
     display: flex;
     align-items: center;
     gap: 16px;
-    padding: 16px;
-    border: 1px solid #1c1c1c;
-    background: #070707;
 }
 
 .ProfileAvatarFrame {
-    flex: 0 0 56px;
-    width: 56px;
-    height: 56px;
+    flex: 0 0 64px;
+    width: 64px;
+    height: 64px;
     overflow: hidden;
     border-radius: 50%;
-    background: #1c1c1c;
+    background: var(--Raised);
 }
 
 .ProfileAvatarPreview {
@@ -571,26 +519,6 @@ button:disabled {
     width: 100%;
     height: 100%;
     object-fit: cover;
-}
-
-.ProfileAvatarInfo {
-    flex: 1;
-    min-width: 0;
-}
-
-.ProfileAvatarTitle {
-    margin: 0;
-    color: #ededed;
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 20px;
-}
-
-.ProfileAvatarHint {
-    margin: 0;
-    color: #777;
-    font-size: 12px;
-    line-height: 18px;
 }
 
 .ProfileAvatarFile {
@@ -602,32 +530,15 @@ button:disabled {
 }
 
 .ProfileAvatarButton {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    height: 36px;
-    padding: 0 16px;
-    background: #1c1c1c;
-    color: #ededed;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background 150ms ease;
-}
-
-.ProfileAvatarButton:hover {
-    background: #282828;
-}
-
-.ProfileAvatarFile:focus-visible + .ProfileAvatarButton {
-    outline: 2px solid #ededed;
-    outline-offset: 2px;
+    flex: 1;
 }
 
 .AvatarCropViewport {
     position: relative;
-    width: 100%;
+    align-self: center;
+    width: min(100%, max(220px, 100vh - 264px));
     aspect-ratio: 1;
+    flex-shrink: 0;
     overflow: hidden;
     background: #000;
     cursor: grab;
@@ -635,54 +546,100 @@ button:disabled {
     user-select: none;
 }
 
-.AvatarCropViewport:active {
+.AvatarCropViewport.Dragging {
     cursor: grabbing;
 }
 
 .AvatarCropImage {
     position: absolute;
-    top: 0;
-    left: 0;
+    top: 50%;
+    left: 50%;
     max-width: none;
     max-height: none;
     pointer-events: none;
-    user-select: none;
-    -webkit-user-drag: none;
 }
 
-.AvatarCropZoomControl {
+.AvatarCropMask {
+    position: absolute;
+    inset: 24px;
+    overflow: hidden;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    border-radius: 50%;
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.68);
+    pointer-events: none;
+}
+
+.AvatarCropMask::before,
+.AvatarCropMask::after {
+    position: absolute;
+    content: "";
+    opacity: 0.4;
+    transition: opacity 150ms ease;
+}
+
+.AvatarCropMask::before {
+    inset: 0 33.333%;
+    border-right: 1px solid #fff;
+    border-left: 1px solid #fff;
+}
+
+.AvatarCropMask::after {
+    inset: 33.333% 0;
+    border-top: 1px solid #fff;
+    border-bottom: 1px solid #fff;
+}
+
+.AvatarCropViewport.Dragging .AvatarCropMask::before,
+.AvatarCropViewport.Dragging .AvatarCropMask::after {
+    opacity: 0.8;
+}
+
+.AvatarCropTools {
     display: flex;
     align-items: center;
-    gap: 16px;
-}
-
-.AvatarCropZoomControl label {
-    color: #c8c8c8;
-    font-size: 13px;
-    font-weight: 500;
+    gap: 8px;
 }
 
 #AvatarCropZoom {
     flex: 1;
     min-width: 0;
-    margin: 0;
-    accent-color: #ededed;
+    height: var(--ControlHeight);
+    margin: 0 4px;
+    appearance: none;
+    background: transparent;
     cursor: pointer;
+}
+
+#AvatarCropZoom::-webkit-slider-runnable-track {
+    height: 2px;
+    background: #444;
+}
+
+#AvatarCropZoom::-webkit-slider-thumb {
+    width: 12px;
+    height: 20px;
+    margin-top: -9px;
+    appearance: none;
+    background: var(--Text);
+}
+
+#AvatarCropZoom::-moz-range-track {
+    height: 2px;
+    background: #444;
+}
+
+#AvatarCropZoom::-moz-range-thumb {
+    width: 12px;
+    height: 20px;
+    border: 0;
+    border-radius: 0;
+    background: var(--Text);
 }
 
 .AvatarCropActions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 12px;
-}
-
-.AvatarCropCancel {
-    background: #1c1c1c;
-    color: #ededed;
-}
-
-.AvatarCropCancel:hover {
-    background: #282828;
+    gap: 8px;
 }
 
 [hidden] {
@@ -691,48 +648,26 @@ button:disabled {
 
 @media (max-width: 600px) {
     :root {
-        --ModalPadding: 24px;
+        --Space: 20px;
     }
 
-    .ChatHeader {
-        min-height: 60px;
-        padding: 0 14px;
-    }
-
-    .ChatHeaderActions {
-        gap: 6px;
-    }
-
-    .ChatHeaderActions button {
-        min-height: 32px;
-        padding: 0 9px;
-        font-size: 10px;
-    }
-
+    .ChatHeader,
     .ChatMain {
-        padding: 0 14px;
+        padding-right: 16px;
+        padding-left: 16px;
     }
 
-    .MessageList {
-        padding: 16px 0;
+    .ChatHeader .Button {
+        padding: 0 12px;
+        font-size: 12px;
     }
 
     .MessageActions {
         opacity: 1;
     }
 
-    .Field input {
+    .Field input,
+    .ComposerControls textarea {
         font-size: 16px;
-    }
-
-    .ProfileAvatarSection {
-        gap: 12px;
-        padding: 12px;
-    }
-
-    .ProfileAvatarFrame {
-        flex-basis: 48px;
-        width: 48px;
-        height: 48px;
     }
 }

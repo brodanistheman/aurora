@@ -85,6 +85,10 @@ const ProfileAvatarPreview = document.getElementById("ProfileAvatarPreview");
 const AvatarCropModal = document.getElementById("AvatarCropModal");
 const AvatarCropViewport = document.querySelector(".AvatarCropViewport");
 const AvatarCropImage = document.querySelector(".AvatarCropImage");
+const AvatarCropMask = document.querySelector(".AvatarCropMask");
+const AvatarCropZoomOut = document.querySelector(".AvatarCropZoomOut");
+const AvatarCropZoomIn = document.querySelector(".AvatarCropZoomIn");
+const AvatarCropRotate = document.querySelector(".AvatarCropRotate");
 const AvatarCropZoom = document.getElementById("AvatarCropZoom");
 const AvatarCropClose = document.querySelector(".AvatarCropClose");
 const AvatarCropCancel = document.querySelector(".AvatarCropCancel");
@@ -119,18 +123,12 @@ let CurrentAvatarUrl = "";
 let SelectedAvatarUrl = "";
 let CropImage = null;
 let CropImageUrl = null;
-let CropImageScale = 1;
-let CropImageX = 0;
-let CropImageY = 0;
-let CropImageWidth = 0;
-let CropImageHeight = 0;
-let CropViewportWidth = 0;
-let CropViewportHeight = 0;
-let IsDraggingCrop = false;
-let CropDragStartX = 0;
-let CropDragStartY = 0;
-let CropDragImageX = 0;
-let CropDragImageY = 0;
+let CropSize = 0;
+let CropZoom = 1;
+let CropRotation = 0;
+let CropOffsetX = 0;
+let CropOffsetY = 0;
+const CropPointers = new Map();
 
 const MessagesById = new Map();
 const MessageElements = new Map();
@@ -807,50 +805,157 @@ function RevokeCropImageUrl() {
     }
 }
 
-function ClampCropPosition() {
-    CropImageX = Math.min(
-        0,
-        Math.max(CropViewportWidth - CropImageWidth, CropImageX)
-    );
+function GetCropScale() {
+    return (CropSize / Math.min(CropImage.naturalWidth, CropImage.naturalHeight)) * CropZoom;
+}
 
-    CropImageY = Math.min(
-        0,
-        Math.max(CropViewportHeight - CropImageHeight, CropImageY)
-    );
+function ClampCropPosition() {
+    const Scale = GetCropScale();
+    const IsSideways = CropRotation % 180 !== 0;
+    const Width = (IsSideways ? CropImage.naturalHeight : CropImage.naturalWidth) * Scale;
+    const Height = (IsSideways ? CropImage.naturalWidth : CropImage.naturalHeight) * Scale;
+    const LimitX = Math.max(0, (Width - CropSize) / 2);
+    const LimitY = Math.max(0, (Height - CropSize) / 2);
+
+    CropOffsetX = Math.min(LimitX, Math.max(-LimitX, CropOffsetX));
+    CropOffsetY = Math.min(LimitY, Math.max(-LimitY, CropOffsetY));
 }
 
 function RenderCropImage() {
     if (!CropImage) return;
 
-    const Width = AvatarCropViewport.clientWidth;
-    const Height = AvatarCropViewport.clientHeight;
+    const Size = AvatarCropMask.offsetWidth;
 
-    if (!Width || !Height) return;
+    if (!Size) return;
 
-    const CenterX = (CropViewportWidth / 2 - CropImageX) / CropImageScale;
-    const CenterY = (CropViewportHeight / 2 - CropImageY) / CropImageScale;
+    if (CropSize) {
+        CropOffsetX *= Size / CropSize;
+        CropOffsetY *= Size / CropSize;
+    }
 
-    const BaseScale = Math.max(
-        Width / CropImage.naturalWidth,
-        Height / CropImage.naturalHeight
-    );
-
-    CropViewportWidth = Width;
-    CropViewportHeight = Height;
-    CropImageScale = BaseScale * Number(AvatarCropZoom.value);
-
-    CropImageWidth = CropImage.naturalWidth * CropImageScale;
-    CropImageHeight = CropImage.naturalHeight * CropImageScale;
-
-    CropImageX = Width / 2 - CenterX * CropImageScale;
-    CropImageY = Height / 2 - CenterY * CropImageScale;
-
+    CropSize = Size;
     ClampCropPosition();
 
-    AvatarCropImage.style.width = `${CropImageWidth}px`;
-    AvatarCropImage.style.height = `${CropImageHeight}px`;
-    AvatarCropImage.style.left = `${CropImageX}px`;
-    AvatarCropImage.style.top = `${CropImageY}px`;
+    AvatarCropImage.style.transform =
+        `translate(-50%, -50%) translate(${CropOffsetX}px, ${CropOffsetY}px) ` +
+        `rotate(${CropRotation}deg) scale(${GetCropScale()})`;
+}
+
+function SetCropZoom(Zoom, PointX = 0, PointY = 0) {
+    if (!CropImage) return;
+
+    const NewZoom = Math.min(
+        Number(AvatarCropZoom.max),
+        Math.max(Number(AvatarCropZoom.min), Zoom)
+    );
+    const Ratio = NewZoom / CropZoom;
+
+    CropOffsetX = PointX + (CropOffsetX - PointX) * Ratio;
+    CropOffsetY = PointY + (CropOffsetY - PointY) * Ratio;
+    CropZoom = NewZoom;
+    AvatarCropZoom.value = String(NewZoom);
+
+    RenderCropImage();
+}
+
+function MoveCrop(DistanceX, DistanceY) {
+    CropOffsetX += DistanceX;
+    CropOffsetY += DistanceY;
+
+    RenderCropImage();
+}
+
+function RotateCrop() {
+    if (!CropImage) return;
+
+    CropRotation = (CropRotation + 90) % 360;
+    [CropOffsetX, CropOffsetY] = [-CropOffsetY, CropOffsetX];
+
+    RenderCropImage();
+}
+
+function GetCropPoint(ClientX, ClientY) {
+    const Bounds = AvatarCropViewport.getBoundingClientRect();
+
+    return {
+        X: ClientX - Bounds.left - Bounds.width / 2,
+        Y: ClientY - Bounds.top - Bounds.height / 2
+    };
+}
+
+function GetCropGesture() {
+    const [First, Second = First] = Array.from(CropPointers.values());
+
+    return {
+        X: (First.X + Second.X) / 2,
+        Y: (First.Y + Second.Y) / 2,
+        Distance: Math.hypot(Second.X - First.X, Second.Y - First.Y)
+    };
+}
+
+function HandleCropPointerDown(Event) {
+    if (!CropImage || Event.button !== 0 || CropPointers.size >= 2) return;
+
+    Event.preventDefault();
+
+    AvatarCropViewport.setPointerCapture(Event.pointerId);
+    CropPointers.set(Event.pointerId, { X: Event.clientX, Y: Event.clientY });
+    AvatarCropViewport.classList.add("Dragging");
+}
+
+function HandleCropPointerMove(Event) {
+    if (!CropPointers.has(Event.pointerId)) return;
+
+    const Before = GetCropGesture();
+
+    CropPointers.set(Event.pointerId, { X: Event.clientX, Y: Event.clientY });
+
+    const After = GetCropGesture();
+
+    MoveCrop(After.X - Before.X, After.Y - Before.Y);
+
+    if (Before.Distance && After.Distance) {
+        const Point = GetCropPoint(After.X, After.Y);
+
+        SetCropZoom(CropZoom * (After.Distance / Before.Distance), Point.X, Point.Y);
+    }
+}
+
+function HandleCropPointerEnd(Event) {
+    CropPointers.delete(Event.pointerId);
+
+    if (!CropPointers.size) {
+        AvatarCropViewport.classList.remove("Dragging");
+    }
+}
+
+function HandleCropWheel(Event) {
+    Event.preventDefault();
+
+    const Delta = Event.deltaMode === 1 ? Event.deltaY * 16 : Event.deltaY;
+    const Point = GetCropPoint(Event.clientX, Event.clientY);
+
+    SetCropZoom(CropZoom * Math.exp(-Delta * 0.0015), Point.X, Point.Y);
+}
+
+function HandleCropKey(Event) {
+    if (!CropImage) return;
+
+    const Step = Event.shiftKey ? 32 : 8;
+    const Actions = {
+        ArrowLeft: () => MoveCrop(-Step, 0),
+        ArrowRight: () => MoveCrop(Step, 0),
+        ArrowUp: () => MoveCrop(0, -Step),
+        ArrowDown: () => MoveCrop(0, Step),
+        "+": () => SetCropZoom(CropZoom * 1.1),
+        "=": () => SetCropZoom(CropZoom * 1.1),
+        "-": () => SetCropZoom(CropZoom / 1.1)
+    };
+
+    if (Actions[Event.key]) {
+        Event.preventDefault();
+        Actions[Event.key]();
+    }
 }
 
 function OpenAvatarCrop(ImageFile) {
@@ -866,10 +971,7 @@ function OpenAvatarCrop(ImageFile) {
 
         AvatarCropModal.hidden = false;
 
-        CropViewportWidth = AvatarCropViewport.clientWidth;
-        CropViewportHeight = AvatarCropViewport.clientHeight;
-
-        if (!CropViewportWidth || !CropViewportHeight) {
+        if (!AvatarCropMask.offsetWidth) {
             CloseAvatarCrop();
             ProfileAvatarFile.value = "";
             SetProfileMessage("Unable To Open The Image Editor.");
@@ -877,15 +979,17 @@ function OpenAvatarCrop(ImageFile) {
         }
 
         CropImage = LoadingImage;
-        CropImageScale = Math.max(
-            CropViewportWidth / CropImage.naturalWidth,
-            CropViewportHeight / CropImage.naturalHeight
-        );
-        CropImageX = (CropViewportWidth - CropImage.naturalWidth * CropImageScale) / 2;
-        CropImageY = (CropViewportHeight - CropImage.naturalHeight * CropImageScale) / 2;
+        CropSize = 0;
+        CropZoom = 1;
+        CropRotation = 0;
+        CropOffsetX = 0;
+        CropOffsetY = 0;
 
-        AvatarCropImage.src = ImageUrl;
         AvatarCropZoom.value = "1";
+        AvatarCropImage.style.width = `${CropImage.naturalWidth}px`;
+        AvatarCropImage.style.height = `${CropImage.naturalHeight}px`;
+        AvatarCropImage.src = ImageUrl;
+        AvatarCropImage.hidden = false;
 
         RenderCropImage();
     };
@@ -903,11 +1007,13 @@ function OpenAvatarCrop(ImageFile) {
 
 function CloseAvatarCrop() {
     AvatarCropModal.hidden = true;
-    IsDraggingCrop = false;
+    AvatarCropViewport.classList.remove("Dragging");
+    CropPointers.clear();
 
     RevokeCropImageUrl();
 
     CropImage = null;
+    AvatarCropImage.hidden = true;
     AvatarCropImage.removeAttribute("src");
 }
 
@@ -963,7 +1069,7 @@ function HandleAvatarFileSelection() {
 }
 
 function CreateCroppedAvatar() {
-    if (!CropImage || !CropImageScale) {
+    if (!CropImage || !CropSize) {
         throw new Error("AvatarCropUnavailable");
     }
 
@@ -978,18 +1084,14 @@ function CreateCroppedAvatar() {
     Canvas.height = AvatarOutputSize;
 
     Context.imageSmoothingQuality = "high";
+    Context.fillRect(0, 0, AvatarOutputSize, AvatarOutputSize);
 
-    Context.drawImage(
-        CropImage,
-        -CropImageX / CropImageScale,
-        -CropImageY / CropImageScale,
-        CropViewportWidth / CropImageScale,
-        CropViewportHeight / CropImageScale,
-        0,
-        0,
-        AvatarOutputSize,
-        AvatarOutputSize
-    );
+    Context.translate(AvatarOutputSize / 2, AvatarOutputSize / 2);
+    Context.scale(AvatarOutputSize / CropSize, AvatarOutputSize / CropSize);
+    Context.translate(CropOffsetX, CropOffsetY);
+    Context.rotate((CropRotation * Math.PI) / 180);
+    Context.scale(GetCropScale(), GetCropScale());
+    Context.drawImage(CropImage, -CropImage.naturalWidth / 2, -CropImage.naturalHeight / 2);
 
     return Canvas.toDataURL("image/jpeg", 0.85);
 }
@@ -1195,7 +1297,7 @@ async function SendMessage(Event) {
 
         if (MessageInput.value.trim() === Content) {
             MessageInput.value = "";
-            MessageInput.style.height = "36px";
+            MessageInput.style.height = "40px";
         }
 
         ClearReply();
@@ -1357,7 +1459,12 @@ CloseProfileSettings.addEventListener("click", () => {
 
 ProfileAvatarFile.addEventListener("change", HandleAvatarFileSelection);
 
-AvatarCropZoom.addEventListener("input", RenderCropImage);
+let CropBackdropPressed = false;
+
+AvatarCropZoom.addEventListener("input", () => SetCropZoom(Number(AvatarCropZoom.value)));
+AvatarCropZoomOut.addEventListener("click", () => SetCropZoom(CropZoom / 1.2));
+AvatarCropZoomIn.addEventListener("click", () => SetCropZoom(CropZoom * 1.2));
+AvatarCropRotate.addEventListener("click", RotateCrop);
 
 AvatarCropSave.addEventListener("click", SaveCroppedAvatar);
 
@@ -1371,44 +1478,29 @@ window.addEventListener("resize", () => {
     }
 });
 
-AvatarCropModal.addEventListener("click", (Event) => {
-    if (Event.target === AvatarCropModal) {
+document.addEventListener("keydown", (Event) => {
+    if (Event.key === "Escape" && !AvatarCropModal.hidden) {
         CancelAvatarCrop();
     }
 });
 
-AvatarCropViewport.addEventListener("pointerdown", (Event) => {
-    if (!CropImage) return;
-
-    Event.preventDefault();
-
-    IsDraggingCrop = true;
-
-    CropDragStartX = Event.clientX;
-    CropDragStartY = Event.clientY;
-
-    CropDragImageX = CropImageX;
-    CropDragImageY = CropImageY;
-
-    AvatarCropViewport.setPointerCapture(Event.pointerId);
+AvatarCropModal.addEventListener("pointerdown", (Event) => {
+    CropBackdropPressed = Event.target === AvatarCropModal;
 });
 
-AvatarCropViewport.addEventListener("pointermove", (Event) => {
-    if (!IsDraggingCrop) return;
-
-    CropImageX = CropDragImageX + Event.clientX - CropDragStartX;
-    CropImageY = CropDragImageY + Event.clientY - CropDragStartY;
-
-    RenderCropImage();
+AvatarCropModal.addEventListener("click", (Event) => {
+    if (CropBackdropPressed && Event.target === AvatarCropModal) {
+        CancelAvatarCrop();
+    }
 });
 
-AvatarCropViewport.addEventListener("pointerup", () => {
-    IsDraggingCrop = false;
-});
-
-AvatarCropViewport.addEventListener("pointercancel", () => {
-    IsDraggingCrop = false;
-});
+AvatarCropViewport.addEventListener("pointerdown", HandleCropPointerDown);
+AvatarCropViewport.addEventListener("pointermove", HandleCropPointerMove);
+AvatarCropViewport.addEventListener("pointerup", HandleCropPointerEnd);
+AvatarCropViewport.addEventListener("pointercancel", HandleCropPointerEnd);
+AvatarCropViewport.addEventListener("lostpointercapture", HandleCropPointerEnd);
+AvatarCropViewport.addEventListener("wheel", HandleCropWheel, { passive: false });
+AvatarCropViewport.addEventListener("keydown", HandleCropKey);
 
 SignUpForm.addEventListener("submit", async (Event) => {
     Event.preventDefault();
@@ -1668,7 +1760,7 @@ ChatSignOutButton.addEventListener("click", SignOutUser);
 ChatComposer.addEventListener("submit", SendMessage);
 
 MessageInput.addEventListener("input", () => {
-    MessageInput.style.height = "36px";
+    MessageInput.style.height = "40px";
     MessageInput.style.height = `${Math.min(MessageInput.scrollHeight, 160)}px`;
 });
 
@@ -1729,7 +1821,7 @@ onAuthStateChanged(Auth, async (User) => {
         ResetProfileForm();
 
         MessageInput.value = "";
-        MessageInput.style.height = "36px";
+        MessageInput.style.height = "40px";
 
         ClearReply();
 
