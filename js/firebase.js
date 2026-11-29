@@ -3,13 +3,12 @@ import { getAuth } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth
 import {
     initializeFirestore,
     persistentLocalCache,
+    persistentMultipleTabManager,
     getFirestore
 } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
-import {
-    getDatabase
-} from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
+import { getDatabase } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
 
-const FirebaseConfig = {
+var FirebaseConfig = {
     apiKey: "AIzaSyArnOQVJSyA_AgWcMpSr8rmxxmt3yK4RfA",
     authDomain: "aurora-fc20f.firebaseapp.com",
     databaseURL: "https://aurora-fc20f-default-rtdb.firebaseio.com",
@@ -19,18 +18,17 @@ const FirebaseConfig = {
     appId: "1:131512476027:web:891e100564368b448d1dde"
 };
 
-const FirebaseApp = initializeApp(FirebaseConfig);
+var FirebaseApp = initializeApp(FirebaseConfig);
 
-const Auth = getAuth(FirebaseApp);
-const RealtimeDb = getDatabase(FirebaseApp);
-
-let Db;
+var Auth = getAuth(FirebaseApp);
+var RealtimeDb = getDatabase(FirebaseApp);
+var Db;
 
 try {
     Db = initializeFirestore(FirebaseApp, {
-        localCache: persistentLocalCache()
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
     });
-} catch (Error) {
+} catch (error) {
     Db = getFirestore(FirebaseApp);
 }
 

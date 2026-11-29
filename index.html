@@ -1,316 +1,273 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#000000">
-    <title>Aurora</title>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="css/style.css">
-    <script type="module" src="js/script.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Aurora</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/script.js"></script>
 </head>
 <body>
-    <main class="Page">
-        <section id="ChatContainer" class="ChatContainer" hidden>
-            <header class="ChatHeader">
-                <div class="ChatBrand">
-                    <h1>Aurora</h1>
-                </div>
 
-                <div class="ChatHeaderActions">
-                    <button id="ProfileSettingsButton" class="Button Secondary" type="button">Profile Settings</button>
-                    <button id="ChatSignOutButton" class="Button Secondary" type="button">Sign Out</button>
-                </div>
-            </header>
+<div class="ChatContainer" id="ChatContainer" hidden>
+    <header class="ChatHeader" id="ChatHeader">
+        <div class="ChatBrand">
+            <h1>Aurora</h1>
+        </div>
 
-            <section class="ChatMain">
-                <div id="MessageList" class="MessageList" aria-live="polite">
-                    <p id="ChatStatus" class="ChatStatus">Loading Messages...</p>
+        <div class="ChatHeaderActions">
+            <button id="ProfileSettingsButton" class="Button Secondary" type="button">Profile Settings</button>
+            <button id="ChatSignOutButton" class="Button Secondary" type="button">Sign Out</button>
+        </div>
+    </header>
 
-                    <template id="MessageTemplate">
-                        <article class="MessageItem">
-                            <img class="MessageAvatar" alt="" hidden>
+    <p class="ChatStatus" id="ChatStatus" role="status">Loading Messages...</p>
 
-                            <div class="MessageBody">
-                                <div class="MessageHeader">
-                                    <span class="MessageAuthor"></span>
-                                    <span class="MessageUsername"></span>
-                                    <span class="MessageTimestamp"></span>
-                                    <span class="MessageEdited"></span>
-                                </div>
+    <div class="Page" id="Page" aria-live="polite"></div>
 
-                                <div class="MessageReply" hidden>
-                                    <span>Replying To</span>
-                                    <p></p>
-                                </div>
-
-                                <div class="MessageContent"></div>
-
-                                <div class="MessageActions">
-                                    <button type="button" data-action="reply">Reply</button>
-                                    <button type="button" data-action="edit">Edit</button>
-                                    <button type="button" data-action="delete">Delete</button>
-                                </div>
-                            </div>
-                        </article>
-                    </template>
-                </div>
-
-                <form id="ChatComposer" class="ChatComposer">
-                    <div id="ReplyPreview" class="ReplyPreview" hidden>
-                        <div class="ReplyPreviewContent">
-                            <span>Replying To</span>
-                            <p id="ReplyPreviewText"></p>
-                        </div>
-
-                        <button id="CancelReplyButton" type="button" aria-label="Cancel Reply">×</button>
-                    </div>
-
-                    <div class="ComposerControls">
-                        <textarea
-                            id="MessageInput"
-                            placeholder="Message Aurora..."
-                            rows="1"
-                            maxlength="10000"
-                        ></textarea>
-
-                        <button id="SendMessageButton" class="Button Primary SendMessageButton" type="submit">
-                            Send
-                        </button>
-                    </div>
-                </form>
-            </section>
-        </section>
-
-        <section class="AuthContainer" hidden>
-            <div class="AuthModal">
-                <div id="SignInView" class="AuthView">
-                    <div class="AuthHeading">
-                        <h1>Sign In</h1>
-                        <p>Welcome Back To Aurora.</p>
-                    </div>
-
-                    <form id="SignInForm" class="AuthForm">
-                        <div class="Field">
-                            <label for="SignInEmail">Email Address</label>
-                            <input
-                                id="SignInEmail"
-                                type="email"
-                                placeholder="Enter Your Email"
-                                autocomplete="email"
-                                required
-                            >
-                        </div>
-
-                        <div class="Field">
-                            <label for="SignInPassword">Password</label>
-                            <input
-                                id="SignInPassword"
-                                type="password"
-                                placeholder="Enter Your Password"
-                                autocomplete="current-password"
-                                required
-                            >
-                        </div>
-
-                        <p id="SignInMessage" class="Message" aria-live="polite"></p>
-
-                        <button id="SignInButton" class="Button Primary FormButton" type="submit">Sign In</button>
-                    </form>
-
-                    <p class="AuthSwitch">
-                        Don't Have An Account?
-                        <button type="button" id="ShowSignUp">Sign Up</button>
-                    </p>
-                </div>
-
-                <div id="SignUpView" class="AuthView" hidden>
-                    <div class="AuthHeading">
-                        <h1>Create An Account</h1>
-                        <p>Join Aurora.</p>
-                    </div>
-
-                    <form id="SignUpForm" class="AuthForm">
-                        <div class="Field">
-                            <label for="SignUpUsername">Username</label>
-                            <input
-                                id="SignUpUsername"
-                                type="text"
-                                placeholder="Enter A Username"
-                                minlength="3"
-                                maxlength="20"
-                                autocomplete="username"
-                                required
-                            >
-                        </div>
-
-                        <div class="Field">
-                            <label for="SignUpDisplayName">Display Name</label>
-                            <input
-                                id="SignUpDisplayName"
-                                type="text"
-                                placeholder="Enter A Display Name"
-                                maxlength="32"
-                                required
-                            >
-                        </div>
-
-                        <div class="Field">
-                            <label for="SignUpEmail">Email Address</label>
-                            <input
-                                id="SignUpEmail"
-                                type="email"
-                                placeholder="Enter Your Email"
-                                autocomplete="email"
-                                required
-                            >
-                        </div>
-
-                        <div class="Field">
-                            <label for="SignUpPassword">Password</label>
-                            <input
-                                id="SignUpPassword"
-                                type="password"
-                                placeholder="Create A Password"
-                                minlength="8"
-                                autocomplete="new-password"
-                                required
-                            >
-                        </div>
-
-                        <div class="Field">
-                            <label for="ConfirmPassword">Confirm Password</label>
-                            <input
-                                id="ConfirmPassword"
-                                type="password"
-                                placeholder="Confirm Your Password"
-                                minlength="8"
-                                autocomplete="new-password"
-                                required
-                            >
-                        </div>
-
-                        <p id="SignUpMessage" class="Message" aria-live="polite"></p>
-
-                        <button id="SignUpButton" class="Button Primary FormButton" type="submit">Create Account</button>
-                    </form>
-
-                    <p class="AuthSwitch">
-                        Already Have An Account?
-                        <button type="button" id="ShowSignIn">Sign In</button>
-                    </p>
-                </div>
-
-                <div id="AuthenticatedView" class="AuthView" hidden>
-                    <div class="ModalHeader">
-                        <div class="AuthHeading">
-                            <h1>Profile Settings</h1>
-                            <p id="AuthenticatedMessage"></p>
-                        </div>
-
-                        <button id="CloseProfileSettings" class="ModalClose" type="button" aria-label="Close Settings">×</button>
-                    </div>
-
-                    <form id="ProfileForm" class="AuthForm">
-                        <div class="ProfileAvatarSection">
-                            <div class="ProfileAvatarFrame">
-                                <img
-                                    id="ProfileAvatarPreview"
-                                    class="ProfileAvatarPreview"
-                                    alt="Profile Avatar"
-                                    hidden
-                                >
-                            </div>
-
-                            <input
-                                id="ProfileAvatarFile"
-                                class="ProfileAvatarFile"
-                                type="file"
-                                accept="image/jpeg,image/png,image/webp,image/gif"
-                            >
-                            <label class="Button Secondary ProfileAvatarButton" for="ProfileAvatarFile">Change Picture</label>
-                        </div>
-
-                        <div class="Field">
-                            <label for="ProfileUsername">Username</label>
-                            <input
-                                id="ProfileUsername"
-                                type="text"
-                                minlength="3"
-                                maxlength="20"
-                                autocomplete="username"
-                                required
-                            >
-                        </div>
-
-                        <div class="Field">
-                            <label for="ProfileDisplayName">Display Name</label>
-                            <input
-                                id="ProfileDisplayName"
-                                type="text"
-                                maxlength="32"
-                                required
-                            >
-                        </div>
-
-                        <p id="ProfileMessage" class="Message" aria-live="polite"></p>
-
-                        <button id="SaveProfileButton" class="Button Primary FormButton" type="submit">Save Changes</button>
-                    </form>
-                </div>
+    <div class="Composer">
+        <div class="Field">
+            <div class="Notice" id="Notice" role="alert" hidden></div>
+            <div class="ReplyBar" id="ReplyBar" hidden>
+                <div><span id="BarText"></span> <b id="BarName"></b></div>
+                <button class="Cancel" id="Cancel" type="button" aria-label="Cancel">&times;</button>
             </div>
-        </section>
+            <textarea class="Input" id="Input" rows="1" maxlength="10000" placeholder="Message Aurora..." aria-label="Message"></textarea>
+        </div>
+    </div>
+</div>
 
-        <section id="AvatarCropModal" class="AvatarCropModal" role="dialog" aria-modal="true" aria-labelledby="AvatarCropTitle" hidden>
-            <div class="AvatarCropContent">
-                <div class="ModalHeader">
-                    <div>
-                        <h2 id="AvatarCropTitle">Edit Picture</h2>
-                        <p>Drag To Move. Scroll Or Pinch To Zoom.</p>
+<div class="Menu" id="Menu" hidden></div>
+
+<section class="AuthContainer" hidden>
+    <div class="AuthModal">
+        <div id="SignInView" class="AuthView">
+            <div class="AuthHeading">
+                <h1>Sign In</h1>
+                <p>Welcome Back To Aurora.</p>
+            </div>
+
+            <form id="SignInForm" class="AuthForm">
+                <div class="FormField">
+                    <label for="SignInEmail">Email Address</label>
+                    <input
+                        id="SignInEmail"
+                        type="email"
+                        placeholder="Enter Your Email"
+                        autocomplete="email"
+                        required
+                    >
+                </div>
+
+                <div class="FormField">
+                    <label for="SignInPassword">Password</label>
+                    <input
+                        id="SignInPassword"
+                        type="password"
+                        placeholder="Enter Your Password"
+                        autocomplete="current-password"
+                        required
+                    >
+                </div>
+
+                <p id="SignInMessage" class="FormMessage" aria-live="polite"></p>
+
+                <button id="SignInButton" class="Button Primary FormButton" type="submit">Sign In</button>
+            </form>
+
+            <p class="AuthSwitch">
+                Don't Have An Account?
+                <button type="button" id="ShowSignUp">Sign Up</button>
+            </p>
+        </div>
+
+        <div id="SignUpView" class="AuthView" hidden>
+            <div class="AuthHeading">
+                <h1>Create An Account</h1>
+                <p>Join Aurora.</p>
+            </div>
+
+            <form id="SignUpForm" class="AuthForm">
+                <div class="FormField">
+                    <label for="SignUpUsername">Username</label>
+                    <input
+                        id="SignUpUsername"
+                        type="text"
+                        placeholder="Enter A Username"
+                        minlength="3"
+                        maxlength="20"
+                        autocomplete="username"
+                        required
+                    >
+                </div>
+
+                <div class="FormField">
+                    <label for="SignUpDisplayName">Display Name</label>
+                    <input
+                        id="SignUpDisplayName"
+                        type="text"
+                        placeholder="Enter A Display Name"
+                        maxlength="32"
+                        required
+                    >
+                </div>
+
+                <div class="FormField">
+                    <label for="SignUpEmail">Email Address</label>
+                    <input
+                        id="SignUpEmail"
+                        type="email"
+                        placeholder="Enter Your Email"
+                        autocomplete="email"
+                        required
+                    >
+                </div>
+
+                <div class="FormField">
+                    <label for="SignUpPassword">Password</label>
+                    <input
+                        id="SignUpPassword"
+                        type="password"
+                        placeholder="Create A Password"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required
+                    >
+                </div>
+
+                <div class="FormField">
+                    <label for="ConfirmPassword">Confirm Password</label>
+                    <input
+                        id="ConfirmPassword"
+                        type="password"
+                        placeholder="Confirm Your Password"
+                        minlength="8"
+                        autocomplete="new-password"
+                        required
+                    >
+                </div>
+
+                <p id="SignUpMessage" class="FormMessage" aria-live="polite"></p>
+
+                <button id="SignUpButton" class="Button Primary FormButton" type="submit">Create Account</button>
+            </form>
+
+            <p class="AuthSwitch">
+                Already Have An Account?
+                <button type="button" id="ShowSignIn">Sign In</button>
+            </p>
+        </div>
+
+        <div id="AuthenticatedView" class="AuthView" hidden>
+            <div class="ModalHeader">
+                <div class="AuthHeading">
+                    <h1>Profile Settings</h1>
+                    <p id="AuthenticatedMessage"></p>
+                </div>
+
+                <button id="CloseProfileSettings" class="ModalClose" type="button" aria-label="Close Settings">×</button>
+            </div>
+
+            <form id="ProfileForm" class="AuthForm">
+                <div class="ProfileAvatarSection">
+                    <div class="ProfileAvatarFrame">
+                        <img
+                            id="ProfileAvatarPreview"
+                            class="ProfileAvatarPreview"
+                            alt="Profile Avatar"
+                            hidden
+                        >
                     </div>
-
-                    <button class="ModalClose AvatarCropClose" type="button" aria-label="Close Crop Editor">×</button>
-                </div>
-
-                <div class="AvatarCropViewport" tabindex="0" role="group" aria-label="Crop Area. Use Arrow Keys To Move And Plus Or Minus To Zoom.">
-                    <img class="AvatarCropImage" alt="" draggable="false" hidden>
-                    <div class="AvatarCropMask" aria-hidden="true"></div>
-                </div>
-
-                <div class="AvatarCropTools">
-                    <button class="Button Secondary IconButton AvatarCropZoomOut" type="button" aria-label="Zoom Out">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>
-                    </button>
 
                     <input
-                        id="AvatarCropZoom"
-                        type="range"
-                        min="1"
-                        max="4"
-                        step="any"
-                        value="1"
-                        aria-label="Zoom"
+                        id="ProfileAvatarFile"
+                        class="ProfileAvatarFile"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
                     >
-
-                    <button class="Button Secondary IconButton AvatarCropZoomIn" type="button" aria-label="Zoom In">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>
-                    </button>
-
-                    <button class="Button Secondary IconButton AvatarCropRotate" type="button" aria-label="Rotate" title="Rotate">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95L19 9M19 4v5h-5"/></svg>
-                    </button>
+                    <label class="Button Secondary ProfileAvatarButton" for="ProfileAvatarFile">Change Picture</label>
                 </div>
 
-                <div class="AvatarCropActions">
-                    <button class="Button Secondary AvatarCropCancel" type="button">Cancel</button>
-                    <button class="Button Primary AvatarCropSave" type="button">Use Image</button>
+                <div class="FormField">
+                    <label for="ProfileUsername">Username</label>
+                    <input
+                        id="ProfileUsername"
+                        type="text"
+                        minlength="3"
+                        maxlength="20"
+                        autocomplete="username"
+                        required
+                    >
                 </div>
+
+                <div class="FormField">
+                    <label for="ProfileDisplayName">Display Name</label>
+                    <input
+                        id="ProfileDisplayName"
+                        type="text"
+                        maxlength="32"
+                        required
+                    >
+                </div>
+
+                <p id="ProfileMessage" class="FormMessage" aria-live="polite"></p>
+
+                <button id="SaveProfileButton" class="Button Primary FormButton" type="submit">Save Changes</button>
+            </form>
+        </div>
+    </div>
+</section>
+
+<section id="AvatarCropModal" class="AvatarCropModal" role="dialog" aria-modal="true" aria-labelledby="AvatarCropTitle" hidden>
+    <div class="AvatarCropContent">
+        <div class="ModalHeader">
+            <div>
+                <h2 id="AvatarCropTitle">Edit Picture</h2>
+                <p>Drag To Move. Scroll Or Pinch To Zoom.</p>
             </div>
-        </section>
-    </main>
+
+            <button class="ModalClose AvatarCropClose" type="button" aria-label="Close Crop Editor">×</button>
+        </div>
+
+        <div class="AvatarCropViewport" tabindex="0" role="group" aria-label="Crop Area. Use Arrow Keys To Move And Plus Or Minus To Zoom.">
+            <img class="AvatarCropImage" alt="" draggable="false" hidden>
+            <div class="AvatarCropMask" aria-hidden="true"></div>
+        </div>
+
+        <div class="AvatarCropTools">
+            <button class="Button Secondary IconButton AvatarCropZoomOut" type="button" aria-label="Zoom Out">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>
+            </button>
+
+            <input
+                id="AvatarCropZoom"
+                type="range"
+                min="1"
+                max="4"
+                step="any"
+                value="1"
+                aria-label="Zoom"
+            >
+
+            <button class="Button Secondary IconButton AvatarCropZoomIn" type="button" aria-label="Zoom In">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>
+            </button>
+
+            <button class="Button Secondary IconButton AvatarCropRotate" type="button" aria-label="Rotate" title="Rotate">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95L19 9M19 4v5h-5"/></svg>
+            </button>
+        </div>
+
+        <div class="AvatarCropActions">
+            <button class="Button Secondary AvatarCropCancel" type="button">Cancel</button>
+            <button class="Button Primary AvatarCropSave" type="button">Use Image</button>
+        </div>
+    </div>
+</section>
+
 </body>
 </html>

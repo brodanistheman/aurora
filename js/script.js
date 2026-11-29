@@ -18,9 +18,9 @@ import {
     query,
     orderBy,
     limit,
-    onSnapshot,
-    getDocs,
     startAfter,
+    endAt,
+    onSnapshot,
     addDoc,
     deleteDoc
 } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
@@ -36,568 +36,1506 @@ import {
     serverTimestamp as DatabaseServerTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
 
-const AuthContainer = document.querySelector(".AuthContainer");
+var AuthContainer = document.querySelector(".AuthContainer");
 
-const ChatContainer = document.getElementById("ChatContainer");
-const MessageList = document.getElementById("MessageList");
-const ChatStatus = document.getElementById("ChatStatus");
-const MessageTemplate = document.getElementById("MessageTemplate");
+var ChatContainer = document.getElementById("ChatContainer");
+var ChatHeader = document.getElementById("ChatHeader");
+var ChatStatus = document.getElementById("ChatStatus");
+var Page = document.getElementById("Page");
+var Notice = document.getElementById("Notice");
+var Input = document.getElementById("Input");
+var ReplyBar = document.getElementById("ReplyBar");
+var Menu = document.getElementById("Menu");
 
-const ChatComposer = document.getElementById("ChatComposer");
-const MessageInput = document.getElementById("MessageInput");
-const SendMessageButton = document.getElementById("SendMessageButton");
+var ProfileSettingsButton = document.getElementById("ProfileSettingsButton");
+var ChatSignOutButton = document.getElementById("ChatSignOutButton");
 
-const ReplyPreview = document.getElementById("ReplyPreview");
-const ReplyPreviewText = document.getElementById("ReplyPreviewText");
-const CancelReplyButton = document.getElementById("CancelReplyButton");
+var SignInView = document.getElementById("SignInView");
+var SignUpView = document.getElementById("SignUpView");
+var AuthenticatedView = document.getElementById("AuthenticatedView");
 
-const ProfileSettingsButton = document.getElementById("ProfileSettingsButton");
-const ChatSignOutButton = document.getElementById("ChatSignOutButton");
+var SignInForm = document.getElementById("SignInForm");
+var SignUpForm = document.getElementById("SignUpForm");
+var ProfileForm = document.getElementById("ProfileForm");
 
-const SignInView = document.getElementById("SignInView");
-const SignUpView = document.getElementById("SignUpView");
-const AuthenticatedView = document.getElementById("AuthenticatedView");
+var SignInMessage = document.getElementById("SignInMessage");
+var SignUpMessage = document.getElementById("SignUpMessage");
+var ProfileMessage = document.getElementById("ProfileMessage");
 
-const SignInForm = document.getElementById("SignInForm");
-const SignUpForm = document.getElementById("SignUpForm");
-const ProfileForm = document.getElementById("ProfileForm");
+var SignInButton = document.getElementById("SignInButton");
+var SignUpButton = document.getElementById("SignUpButton");
+var SaveProfileButton = document.getElementById("SaveProfileButton");
+var CloseProfileSettings = document.getElementById("CloseProfileSettings");
 
-const SignInMessage = document.getElementById("SignInMessage");
-const SignUpMessage = document.getElementById("SignUpMessage");
-const ProfileMessage = document.getElementById("ProfileMessage");
+var AuthenticatedMessage = document.getElementById("AuthenticatedMessage");
 
-const SignInButton = document.getElementById("SignInButton");
-const SignUpButton = document.getElementById("SignUpButton");
-const SaveProfileButton = document.getElementById("SaveProfileButton");
-const CloseProfileSettings = document.getElementById("CloseProfileSettings");
+var ShowSignUp = document.getElementById("ShowSignUp");
+var ShowSignIn = document.getElementById("ShowSignIn");
 
-const AuthenticatedMessage = document.getElementById("AuthenticatedMessage");
+var ProfileUsername = document.getElementById("ProfileUsername");
+var ProfileDisplayName = document.getElementById("ProfileDisplayName");
 
-const ShowSignUp = document.getElementById("ShowSignUp");
-const ShowSignIn = document.getElementById("ShowSignIn");
+var ProfileAvatarFile = document.getElementById("ProfileAvatarFile");
+var ProfileAvatarPreview = document.getElementById("ProfileAvatarPreview");
 
-const ProfileUsername = document.getElementById("ProfileUsername");
-const ProfileDisplayName = document.getElementById("ProfileDisplayName");
+var AvatarCropModal = document.getElementById("AvatarCropModal");
+var AvatarCropViewport = document.querySelector(".AvatarCropViewport");
+var AvatarCropImage = document.querySelector(".AvatarCropImage");
+var AvatarCropMask = document.querySelector(".AvatarCropMask");
+var AvatarCropZoomOut = document.querySelector(".AvatarCropZoomOut");
+var AvatarCropZoomIn = document.querySelector(".AvatarCropZoomIn");
+var AvatarCropRotate = document.querySelector(".AvatarCropRotate");
+var AvatarCropZoom = document.getElementById("AvatarCropZoom");
+var AvatarCropClose = document.querySelector(".AvatarCropClose");
+var AvatarCropCancel = document.querySelector(".AvatarCropCancel");
+var AvatarCropSave = document.querySelector(".AvatarCropSave");
 
-const ProfileAvatarFile = document.getElementById("ProfileAvatarFile");
-const ProfileAvatarPreview = document.getElementById("ProfileAvatarPreview");
+var MessagePageSize = 30;
+var MessageLengthLimit = 10000;
+var JumpPageLimit = 20;
+var MaximumAvatarSize = 5 * 1024 * 1024;
+var AvatarOutputSize = 160;
 
-const AvatarCropModal = document.getElementById("AvatarCropModal");
-const AvatarCropViewport = document.querySelector(".AvatarCropViewport");
-const AvatarCropImage = document.querySelector(".AvatarCropImage");
-const AvatarCropMask = document.querySelector(".AvatarCropMask");
-const AvatarCropZoomOut = document.querySelector(".AvatarCropZoomOut");
-const AvatarCropZoomIn = document.querySelector(".AvatarCropZoomIn");
-const AvatarCropRotate = document.querySelector(".AvatarCropRotate");
-const AvatarCropZoom = document.getElementById("AvatarCropZoom");
-const AvatarCropClose = document.querySelector(".AvatarCropClose");
-const AvatarCropCancel = document.querySelector(".AvatarCropCancel");
-const AvatarCropSave = document.querySelector(".AvatarCropSave");
+var SignUpInProgress = false;
+var CurrentUser = null;
+var CurrentProfile = null;
 
-const MessagePageSize = 30;
-const MaximumAvatarSize = 5 * 1024 * 1024;
-const AvatarOutputSize = 160;
+var ById = Object.create(null);
+var Parents = Object.create(null);
+var ParentListeners = new Map();
+var ProfileCache = new Map();
+var ProfileListeners = new Map();
 
-let SignUpInProgress = false;
-let CurrentUser = null;
-let CurrentProfile = null;
-let CurrentReplyTo = null;
-let IsSendingMessage = false;
-let IsLoadingOlderMessages = false;
-let HasMoreMessages = true;
-let HasLoadedOlderMessages = false;
-let ChatSession = 0;
-let OldestLoadedSnapshot = null;
-let InitialMessagesLoaded = false;
-let ChatUnsubscribe = null;
-let PresenceConnectedUnsubscribe = null;
-let PresenceConnectionRef = null;
-let PresenceUserId = null;
-let PresenceInactivityTimeout = null;
-let PresenceLastActiveWriteAt = 0;
-let PresenceLastPointerMoveAt = 0;
-let CurrentPresenceStatus = null;
-let PresenceActivityListenersAttached = false;
+var ReplyingTo = null;
+var Editing = null;
 
-let CurrentAvatarUrl = "";
-let SelectedAvatarUrl = "";
-let CropImage = null;
-let CropImageUrl = null;
-let CropSize = 0;
-let CropZoom = 1;
-let CropRotation = 0;
-let CropOffsetX = 0;
-let CropOffsetY = 0;
-const CropPointers = new Map();
+var ChatSession = 0;
+var MessagePages = [];
+var OldestSnapshot = null;
+var HasMoreMessages = false;
+var IsLoadingOlder = false;
+var LatestLoaded = false;
+var LoadError = "";
+var PendingJump = null;
+var Stuck = true;
 
-const MessagesById = new Map();
-const MessageElements = new Map();
-const ProfileCache = new Map();
-const ProfileListeners = new Map();
+var PresenceConnectedUnsubscribe = null;
+var PresenceConnectionRef = null;
+var PresenceUserId = null;
+var PresenceInactivityTimeout = null;
+var PresenceLastActiveWriteAt = 0;
+var PresenceLastPointerMoveAt = 0;
+var CurrentPresenceStatus = null;
+var PresenceActivityListenersAttached = false;
 
-function ShowView(View) {
-    SignInView.hidden = View !== "SignIn";
-    SignUpView.hidden = View !== "SignUp";
-    AuthenticatedView.hidden = View !== "Authenticated";
+var CurrentAvatarUrl = "";
+var SelectedAvatarUrl = "";
+var CropImage = null;
+var CropImageUrl = null;
+var CropSize = 0;
+var CropZoom = 1;
+var CropRotation = 0;
+var CropOffsetX = 0;
+var CropOffsetY = 0;
+var CropPointers = new Map();
+var CropBackdropPressed = false;
 
-    SignInMessage.textContent = "";
-    SignUpMessage.textContent = "";
-    SetProfileMessage("");
+/* Icons, users and avatars */
 
-    window.scrollTo(0, 0);
-    AuthContainer.scrollTop = 0;
+var Icons = {
+    reply:    '<path d="M20 20v-7a4 4 0 0 0-4-4H4"/><path d="M9 14 4 9l5-5"/>',
+    pencil:   '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+    copy:     '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    trash:    '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+    volume:   '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>'
+};
+
+function Icon(name) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + Icons[name] + '</svg>';
 }
 
-function SetProfileMessage(Text, IsSuccess = false) {
-    ProfileMessage.textContent = Text;
-    ProfileMessage.classList.toggle("Success", IsSuccess);
-}
-
-function SetButtonState(Button, Disabled, Text) {
-    Button.disabled = Disabled;
-    Button.textContent = Text;
-}
-
-function GetAuthMessage(Code) {
-    const Messages = {
-        "auth/email-already-in-use": "This Email Address Is Already Registered.",
-        "auth/invalid-email": "Please Enter A Valid Email Address.",
-        "auth/invalid-credential": "The Email Or Password Is Incorrect.",
-        "auth/user-not-found": "No Account Was Found With This Email.",
-        "auth/wrong-password": "The Password Is Incorrect.",
-        "auth/weak-password": "Your Password Is Too Weak.",
-        "auth/too-many-requests": "Too Many Attempts. Please Try Again Later.",
-        "auth/network-request-failed": "Please Check Your Internet Connection.",
-        "auth/operation-not-allowed": "Email And Password Sign In Is Not Enabled.",
-        "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "The Firebase Configuration Is Invalid.",
-        "auth/app-not-authorized": "This Website Is Not Authorized To Use Firebase Authentication.",
-        "auth/requests-to-this-api-identitytoolkit-method-are-blocked": "Firebase Authentication Requests Are Currently Blocked.",
-        "auth/quota-exceeded": "The Authentication Request Limit Has Been Reached. Please Try Again Later."
-    };
-
-    return Messages[Code] || "Something Went Wrong. Please Try Again.";
-}
-
-function GetUsernameErrorMessage(Error) {
-    if (Error.message === "UsernameTaken") {
-        return "That Username Is Already Taken.";
-    }
-
-    if (Error.message === "UsernameReservationInvalid") {
-        return "Your Username Reservation Could Not Be Verified.";
-    }
-
-    if (Error.message === "ProfileNotFound") {
-        return "Your Profile Could Not Be Found.";
-    }
-
-    return "Unable To Save Your Profile. Please Try Again.";
-}
-
-function ValidateProfile(Username, DisplayName) {
-    if (!/^[a-z0-9_]{3,20}$/.test(Username)) {
-        return "Usernames Must Be 3 To 20 Characters And Contain Only Lowercase Letters, Numbers, And Underscores.";
-    }
-
-    if (DisplayName.length < 1 || DisplayName.length > 32) {
-        return "Display Names Must Be Between 1 And 32 Characters.";
-    }
-
-    return null;
-}
-
-async function MigrateUserProfile(User) {
-    const UserRef = doc(Db, "Users", User.uid);
-    const ProfileRef = doc(Db, "Profiles", User.uid);
-
-    await runTransaction(Db, async (Transaction) => {
-        const UserSnapshot = await Transaction.get(UserRef);
-
-        if (!UserSnapshot.exists()) {
-            throw new Error("ProfileNotFound");
-        }
-
-        const UserData = UserSnapshot.data();
-        const ProfileSnapshot = await Transaction.get(ProfileRef);
-
-        const Username = (
-            ProfileSnapshot.exists()
-                ? ProfileSnapshot.data().Username
-                : UserData.Username
-        )?.toLowerCase();
-
-        if (!Username) {
-            throw new Error("ProfileNotFound");
-        }
-
-        const UsernameRef = doc(Db, "Usernames", Username);
-        const UsernameSnapshot = await Transaction.get(UsernameRef);
-
-        if (
-            UsernameSnapshot.exists() &&
-            UsernameSnapshot.data().Uid !== User.uid
-        ) {
-            throw new Error("UsernameReservationInvalid");
-        }
-
-        if (!ProfileSnapshot.exists()) {
-            if (!UserData.DisplayName) {
-                throw new Error("ProfileNotFound");
-            }
-
-            Transaction.set(ProfileRef, {
-                Username: Username,
-                DisplayName: UserData.DisplayName,
-                AvatarUrl: UserData.AvatarUrl || "",
-                CreatedAt: serverTimestamp(),
-                UpdatedAt: serverTimestamp()
-            });
-        }
-
-        if (!UsernameSnapshot.exists()) {
-            Transaction.set(UsernameRef, {
-                Uid: User.uid,
-                Username: Username,
-                CreatedAt: serverTimestamp()
-            });
-        }
-    });
-}
-
-function GetProfileFallback(Uid) {
+function GetProfileFallback(uid) {
     return {
         Username: "Unknown",
         DisplayName: "Unknown User",
         AvatarUrl: "",
-        Uid: Uid
+        Uid: uid
     };
 }
 
-function EnsureProfileListener(Uid) {
-    if (!Uid || ProfileListeners.has(Uid)) return;
+function GetUser(uid) {
+    var profile = ProfileCache.get(uid) || GetProfileFallback(uid);
+    return {
+        name: profile.DisplayName || profile.Username || "Unknown User",
+        username: profile.Username || "",
+        avatar: profile.AvatarUrl || ""
+    };
+}
 
-    const ProfileRef = doc(Db, "Profiles", Uid);
+function SetAvatar(wrap, url) {
+    var old = wrap.querySelector("img");
+    if (old && old.getAttribute("src") === url) return;
+    if (old) old.remove();
+    if (!url) return;
 
-    const Unsubscribe = onSnapshot(
-        ProfileRef,
-        (Snapshot) => {
-            if (!Snapshot.exists()) {
-                ProfileCache.set(Uid, GetProfileFallback(Uid));
-            } else {
-                ProfileCache.set(Uid, {
-                    ...Snapshot.data(),
-                    Uid: Uid
-                });
-            }
+    var img = document.createElement("img");
+    img.src = url;
+    img.alt = "";
+    img.onerror = function () { img.remove(); };
+    wrap.appendChild(img);
+}
 
-            UpdateMessageProfiles(Uid);
+function Avatar(user) {
+    var wrap = document.createElement("div");
+    wrap.className = "Avatar";
+    SetAvatar(wrap, user.avatar);
+    return wrap;
+}
+
+function SetAuthor(name, user) {
+    name.firstChild.textContent = user.name;
+    name.title = user.username ? "@" + user.username : "";
+}
+
+function EnsureProfileListener(uid) {
+    if (!uid || ProfileListeners.has(uid)) return;
+
+    var unsubscribe = onSnapshot(
+        doc(Db, "Profiles", uid),
+        function (snapshot) {
+            ProfileCache.set(uid, snapshot.exists()
+                ? Object.assign({}, snapshot.data(), { Uid: uid })
+                : GetProfileFallback(uid));
+            UpdateMessageProfiles(uid);
         },
-        () => {
-            if (!ProfileCache.has(Uid)) {
-                ProfileCache.set(Uid, GetProfileFallback(Uid));
-            }
-
-            UpdateMessageProfiles(Uid);
+        function () {
+            if (!ProfileCache.has(uid)) ProfileCache.set(uid, GetProfileFallback(uid));
+            UpdateMessageProfiles(uid);
         }
     );
 
-    ProfileListeners.set(Uid, Unsubscribe);
+    ProfileListeners.set(uid, unsubscribe);
 }
 
 function StopProfileListeners() {
-    for (const Unsubscribe of ProfileListeners.values()) {
-        Unsubscribe();
-    }
-
+    ProfileListeners.forEach(function (unsubscribe) { unsubscribe(); });
     ProfileListeners.clear();
     ProfileCache.clear();
 }
 
-function UpdateMessageProfiles(Uid) {
-    const Profile = ProfileCache.get(Uid);
+function UpdateMessageProfiles(uid) {
+    var user = GetUser(uid);
 
-    if (!Profile) return;
+    KeepPlace(function () {
+        Page.querySelectorAll('.Item[data-uid="' + CSS.escape(uid) + '"]').forEach(function (item) {
+            SetAvatar(item.querySelector(".Main .Avatar"), user.avatar);
+            SetAuthor(item.querySelector(".DisplayName"), user);
+        });
 
-    const Elements = MessageList.querySelectorAll(
-        `.MessageItem[data-uid="${CSS.escape(Uid)}"]`
-    );
+        Object.keys(ById).concat(Object.keys(Parents)).forEach(function (id) {
+            var m = Find(id);
+            if (m && m.uid === uid) RefreshPreviews(id);
+        });
 
-    for (const Element of Elements) {
-        const Author = Element.querySelector(".MessageAuthor");
-        const Username = Element.querySelector(".MessageUsername");
-        const Avatar = Element.querySelector(".MessageAvatar");
-
-        if (Author) {
-            Author.textContent = Profile.DisplayName || Profile.Username || "Unknown User";
-        }
-
-        if (Username) {
-            Username.textContent = Profile.Username
-                ? `@${Profile.Username}`
-                : "";
-        }
-
-        if (Avatar) {
-            Avatar.onerror = () => {
-                Avatar.hidden = true;
-                Avatar.removeAttribute("src");
-            };
-
-            if (Profile.AvatarUrl) {
-                Avatar.src = Profile.AvatarUrl;
-                Avatar.hidden = false;
-            } else {
-                Avatar.hidden = true;
-                Avatar.removeAttribute("src");
-            }
-        }
-    }
-}
-
-function GetMessageTimestamp(Message) {
-    if (Message.CreatedAt?.toMillis) {
-        return Message.CreatedAt.toMillis();
-    }
-
-    return Number.MAX_SAFE_INTEGER;
-}
-
-function CompareMessages(FirstId, FirstMessage, SecondId, SecondMessage) {
-    const TimestampDifference =
-        GetMessageTimestamp(FirstMessage) -
-        GetMessageTimestamp(SecondMessage);
-
-    if (TimestampDifference !== 0) {
-        return TimestampDifference;
-    }
-
-    return FirstId.localeCompare(SecondId);
-}
-
-function FormatMessageTimestamp(Message) {
-    if (!Message.CreatedAt?.toDate) {
-        return "Just Now";
-    }
-
-    return Message.CreatedAt.toDate().toLocaleString([], {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit"
+        if (ReplyingTo !== null) DrawBar();
     });
 }
 
-function GetMessagePreview(Message) {
-    if (!Message || !Message.Content) {
-        return "Message";
-    }
+/* Jumping */
 
-    return Message.Content;
+var HighlightTimer;
+
+function GetItem(id) {
+    return document.getElementById("m" + id);
 }
 
-function UpdateReplyPreviews(MessageId) {
-    const Elements = MessageList.querySelectorAll(
-        `.MessageItem[data-reply-to="${CSS.escape(MessageId)}"]`
-    );
-
-    for (const Element of Elements) {
-        const Preview = Element.querySelector(".MessageReply p");
-        const Message = MessagesById.get(MessageId);
-
-        if (Preview) {
-            Preview.textContent = GetMessagePreview(Message);
-        }
-    }
-}
-
-function GetMessageElement(MessageId) {
-    const Element = MessageTemplate.content.firstElementChild.cloneNode(true);
-
-    Element.dataset.messageId = MessageId;
-
-    return Element;
-}
-
-function UpdateMessageElement(MessageId, Element, Data) {
-    Element.dataset.uid = Data.Uid || "";
-    Element.dataset.replyTo = Data.ReplyTo || "";
-
-    const Profile = ProfileCache.get(Data.Uid) || GetProfileFallback(Data.Uid);
-
-    const Author = Element.querySelector(".MessageAuthor");
-    const Username = Element.querySelector(".MessageUsername");
-    const Avatar = Element.querySelector(".MessageAvatar");
-    const Timestamp = Element.querySelector(".MessageTimestamp");
-    const Edited = Element.querySelector(".MessageEdited");
-    const Reply = Element.querySelector(".MessageReply");
-    const ReplyText = Element.querySelector(".MessageReply p");
-    const Content = Element.querySelector(".MessageContent");
-    const EditButton = Element.querySelector('[data-action="edit"]');
-    const DeleteButton = Element.querySelector('[data-action="delete"]');
-
-    Author.textContent = Profile.DisplayName || Profile.Username || "Unknown User";
-    Username.textContent = Profile.Username ? `@${Profile.Username}` : "";
-
-    if (Avatar) {
-        Avatar.onerror = () => {
-            Avatar.hidden = true;
-            Avatar.removeAttribute("src");
-        };
-
-        if (Profile.AvatarUrl) {
-            Avatar.src = Profile.AvatarUrl;
-            Avatar.hidden = false;
-        } else {
-            Avatar.hidden = true;
-            Avatar.removeAttribute("src");
-        }
-    }
-
-    Timestamp.textContent = FormatMessageTimestamp(Data);
-    Edited.textContent = Data.UpdatedAt ? "(Edited)" : "";
-
-    if (Data.ReplyTo) {
-        Reply.hidden = false;
-        ReplyText.textContent = GetMessagePreview(MessagesById.get(Data.ReplyTo));
-    } else {
-        Reply.hidden = true;
-        ReplyText.textContent = "";
-    }
-
-    Content.textContent = Data.Content || "";
-
-    const IsOwnMessage = CurrentUser && Data.Uid === CurrentUser.uid;
-
-    EditButton.hidden = !IsOwnMessage;
-    DeleteButton.hidden = !IsOwnMessage;
-}
-
-function InsertMessageElement(Element, Data) {
-    const MessageId = Element.dataset.messageId;
-
-    if (Element.parentElement) {
-        Element.remove();
-    }
-
-    const Children = Array.from(MessageList.children).filter(
-        (Child) => Child.classList.contains("MessageItem")
-    );
-
-    const BeforeElement = Children.find((Child) => {
-        const ExistingId = Child.dataset.messageId;
-        const ExistingMessage = MessagesById.get(ExistingId);
-
-        if (!ExistingMessage) {
-            return false;
-        }
-
-        return CompareMessages(
-            ExistingId,
-            ExistingMessage,
-            MessageId,
-            Data
-        ) > 0;
-    });
-
-    if (BeforeElement) {
-        MessageList.insertBefore(Element, BeforeElement);
-    } else {
-        MessageList.append(Element);
-    }
-}
-
-function UpsertMessage(MessageId, Data) {
-    const ExistingElement = MessageElements.get(MessageId);
-    const Element = ExistingElement || GetMessageElement(MessageId);
-
-    MessagesById.set(MessageId, Data);
-
-    if (!ExistingElement) {
-        MessageElements.set(MessageId, Element);
-    }
-
-    UpdateMessageElement(MessageId, Element, Data);
-    InsertMessageElement(Element, Data);
-
-    EnsureProfileListener(Data.Uid);
-
-    if (Data.ReplyTo) {
-        UpdateReplyPreviews(Data.ReplyTo);
-    }
-
-    UpdateReplyPreviews(MessageId);
-}
-
-function RemoveMessage(MessageId) {
-    const Message = MessagesById.get(MessageId);
-    const Element = MessageElements.get(MessageId);
-
-    if (Element) {
-        Element.remove();
-    }
-
-    MessageElements.delete(MessageId);
-    MessagesById.delete(MessageId);
-
-    UpdateReplyPreviews(MessageId);
-
-    if (Message?.ReplyTo) {
-        UpdateReplyPreviews(Message.ReplyTo);
-    }
-}
-
-async function ConfirmMessageRemoval(MessageId) {
-    try {
-        const Snapshot = await getDoc(doc(Db, "Messages", MessageId));
-
-        if (!Snapshot.exists()) {
-            RemoveMessage(MessageId);
-        }
-    } catch (Error) {
+function JumpTo(id) {
+    var el = GetItem(id);
+    if (!el) {
+        if (Parents[id] === null) return;
+        PendingJump = { id: id, pages: 0 };
+        ContinueJump();
         return;
     }
+
+    el.scrollIntoView({ behavior: "instant", block: "center" });
+    Stuck = IsAtBottom();
+
+    clearTimeout(HighlightTimer);
+    var old = document.querySelector(".Item.Highlight");
+    if (old && old !== el) old.classList.remove("Highlight");
+    el.classList.add("Highlight");
+    HighlightTimer = setTimeout(function () {
+        el.classList.remove("Highlight");
+    }, 2500);
 }
 
-function SetPresenceStatus(Status) {
+function ContinueJump() {
+    if (!PendingJump) return;
+    var id = PendingJump.id;
+
+    if (GetItem(id)) {
+        PendingJump = null;
+        HideNotice();
+        JumpTo(id);
+        return;
+    }
+    if (IsLoadingOlder || !LatestLoaded) return;
+
+    if (!HasMoreMessages || PendingJump.pages >= JumpPageLimit) {
+        PendingJump = null;
+        ShowNotice("Unable To Reach That Message.");
+        return;
+    }
+
+    PendingJump.pages++;
+    ShowNotice("Loading Earlier Messages...");
+    LoadOlderMessages();
+}
+
+/* Text formatting */
+
+var InlineStyle = /\*\*\*(?=[^\s*])(.*?[^\s*])\*\*\*|\*\*(?=\S)(.*?\S)\*\*(?!\*)|\*(?=[^\s*])(.*?[^\s*])\*(?!\*)|__(?=[^\s_])(.*?[^\s_])__(?!_)|~~(?=[^\s~])(.*?[^\s~])~~(?!~)/;
+
+var SpoilerStyle = /\|\|(?=[^\s|])(.*?[^\s|])\|\|/;
+
+var LinkStyle = /\[([^\]\n]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)|(?<![\w/.])(?:https?:\/\/|www\.)[^\s<]+/i;
+
+function TrimLink(url) {
+    while (/[.,!?;:'"*\\\]]$/.test(url) ||
+           (/\)$/.test(url) && url.split(")").length > url.split("(").length)) {
+        url = url.slice(0, -1);
+    }
+    return url;
+}
+
+function WriteInline(el, text, preview, inLink) {
+    function at(m) { return m ? m.index : Infinity; }
+
+    while (true) {
+        var style = text.match(InlineStyle);
+        var link = inLink ? null : text.match(LinkStyle);
+        var spoiler = text.match(SpoilerStyle);
+        var first = Math.min(at(spoiler), at(link), at(style));
+        if (first === Infinity) break;
+
+        if (spoiler && spoiler.index === first) {
+            el.appendChild(document.createTextNode(text.slice(0, spoiler.index)));
+            var hidden = document.createElement("span");
+            hidden.className = "Spoiler";
+            if (!preview) {
+                hidden.addEventListener("click", function () {
+                    this.classList.add("Revealed");
+                });
+            }
+            WriteInline(hidden, spoiler[1], preview, inLink);
+            el.appendChild(hidden);
+            text = text.slice(spoiler.index + spoiler[0].length);
+        } else if (link && link.index === first) {
+            var named = link[2] !== undefined;
+            var shown = named ? link[1] : TrimLink(link[0]);
+            var url = named ? link[2] : shown.replace(/^www\./i, "https://www.");
+            el.appendChild(document.createTextNode(text.slice(0, link.index)));
+            var anchor = document.createElement(preview ? "span" : "a");
+            if (preview) {
+                anchor.className = "Link";
+            } else {
+                anchor.href = url;
+                anchor.target = "_blank";
+                anchor.rel = "noopener noreferrer";
+            }
+            if (named) WriteInline(anchor, shown, preview, true);
+            else anchor.textContent = shown;
+            el.appendChild(anchor);
+            text = text.slice(link.index + (named ? link[0].length : shown.length));
+        } else {
+            el.appendChild(document.createTextNode(text.slice(0, style.index)));
+            var outer = document.createElement(style[3] !== undefined ? "em" : style[4] !== undefined ? "u" : style[5] !== undefined ? "s" : "strong");
+            var inner = outer;
+            if (style[1] !== undefined) inner = outer.appendChild(document.createElement("em"));
+            WriteInline(inner, style[1] || style[2] || style[3] || style[4] || style[5], preview, inLink);
+            el.appendChild(outer);
+            text = text.slice(style.index + style[0].length);
+        }
+    }
+    el.appendChild(document.createTextNode(text));
+}
+
+function WriteText(el, text) {
+    text.split("\n").forEach(function (line) {
+        var row = document.createElement("div");
+        row.className = "Line";
+
+        var quote = line.match(/^> (.*)$/);
+        if (quote) {
+            row.className = "Line Quote";
+            line = quote[1];
+        }
+
+        var target = row;
+        var bullet = line.match(/^- (.*)$/);
+        if (bullet) {
+            target = row.appendChild(document.createElement("div"));
+            target.className = "Bullet";
+            line = bullet[1];
+        }
+
+        WriteInline(target, line);
+        el.appendChild(row);
+    });
+}
+
+/* Reply previews */
+
+function Find(id) {
+    return ById[id] || Parents[id] || null;
+}
+
+function DrawPreview(reply, id) {
+    var target = Find(id);
+    var deleted = !target && Parents[id] === null;
+    reply.className = target ? "Reply" : deleted ? "Reply Deleted" : "Reply Loading";
+    reply.textContent = "";
+
+    var row = document.createElement("div");
+    row.className = "Message";
+    var text = document.createElement("div");
+    text.className = "ReplyText";
+
+    if (target) {
+        var user = GetUser(target.uid);
+        row.appendChild(Avatar(user));
+        var name = document.createElement("span");
+        name.className = "ReplyName";
+        name.textContent = user.name;
+        text.appendChild(name);
+        var snippet = document.createElement("span");
+        snippet.className = "ReplySnippet ReplyJump";
+        snippet.addEventListener("click", function () { JumpTo(id); });
+        var preview = ShownText(target).replace(/^> /gm, "").replace(/^- /gm, "");
+        WriteInline(snippet, preview || (target.hidden ? "GIF" : target.images.length ? "Image" : "Message"), true);
+        text.appendChild(snippet);
+    } else if (deleted) {
+        text.textContent = "Original message was deleted";
+    } else {
+        text.textContent = "Loading message...";
+        WatchParent(id);
+    }
+
+    row.appendChild(text);
+    reply.appendChild(row);
+}
+
+function RefreshPreviews(id) {
+    document.querySelectorAll('.Reply[data-target="' + CSS.escape(id) + '"]').forEach(function (reply) {
+        DrawPreview(reply, id);
+    });
+}
+
+/* Media */
+
+function AddMedia(content, el) {
+    content.appendChild(el);
+}
+
+var KlipyKey = "hebQZvSnaFfzn7WhdgMNkcrDly9fMUOPFNRWKHAod4FclcsENR8YmDuV2VtlaErS";
+
+var KlipyMedia = /(?<![\w/.-])https?:\/\/static\d*\.klipy\.com\/[^\s<]+/i;
+
+var KlipyPage = /(?<![\w/.-])(?:https?:\/\/)?(?:www\.)?klipy\.com\/gifs?\/([\w-]+)[^\s<]*/i;
+
+var Protected = /(\|\|.*?\|\||\[[^\]\n]+\]\([^\s]*\))/;
+
+var GifCount = 0;
+
+function FindGif(value) {
+    var text = value.replace(new RegExp(Protected.source, "g"), " ");
+    var media = text.match(KlipyMedia);
+    var page = text.match(KlipyPage);
+
+    if (media && (!page || media.index < page.index)) return { url: TrimLink(media[0]), slug: null };
+    if (page && KlipyKey) return { url: TrimLink(page[0]), slug: page[1] };
+    return null;
+}
+
+function ShowGif(content, url, width, height, full, failed) {
+    var video = /\.(mp4|webm)$/i.test(url.split("?")[0]);
+    var el = document.createElement(video ? "video" : "img");
+    el.className = "Gif";
+    el.onerror = function () {
+        if (!el.isConnected) return;
+        KeepPlace(failed);
+    };
+    el.src = url;
+    if (full) el.dataset.full = full;
+    if (video) {
+        el.autoplay = true;
+        el.loop = true;
+        el.muted = true;
+        el.setAttribute("playsinline", "");
+    } else {
+        el.alt = "";
+    }
+    if (width && height) {
+        var scale = Math.min(1, 270 / width, 225 / height);
+        el.style.width = Math.round(width * scale) + "px";
+        el.style.aspectRatio = width + " / " + height;
+    }
+    AddMedia(content, el);
+}
+
+function ShownText(m) {
+    if (!m.hidden) return m.text;
+
+    var parts = m.text.split(Protected);
+    for (var i = 0; i < parts.length; i += 2) {
+        if (parts[i].indexOf(m.hidden) !== -1) {
+            parts[i] = parts[i].replace(m.hidden, "");
+            break;
+        }
+    }
+    return parts.join("").trim();
+}
+
+function RestoreLink(content, m, token) {
+    if (!content.isConnected || content.dataset.gif !== token) return;
+    var gif = content.querySelector(".Gif");
+    if (gif) gif.remove();
+    m.hidden = null;
+    DrawText(content.querySelector(".Text"), m);
+    RefreshPreviews(m.id);
+}
+
+function HideLink(content, m, url) {
+    m.hidden = url;
+    DrawText(content.querySelector(".Text"), m);
+    RefreshPreviews(m.id);
+}
+
+function DrawGif(content, m) {
+    var old = content.querySelector(".Gif");
+    if (old) old.remove();
+    var token = String(++GifCount);
+    content.dataset.gif = token;
+    if (m.hidden) {
+        m.hidden = null;
+        DrawText(content.querySelector(".Text"), m);
+        RefreshPreviews(m.id);
+    }
+
+    var gif = FindGif(m.text);
+    if (!gif) return;
+
+    function restore() { RestoreLink(content, m, token); }
+
+    HideLink(content, m, gif.url);
+
+    if (!gif.slug) {
+        ShowGif(content, gif.url, 0, 0, null, restore);
+        return;
+    }
+
+    fetch("https://api.klipy.com/api/v1/" + encodeURIComponent(KlipyKey) + "/gifs/items?slugs=" + encodeURIComponent(gif.slug))
+        .then(function (res) { return res.json(); })
+        .then(function (json) {
+            if (!content.isConnected || content.dataset.gif !== token) return;
+            var file = json.data.data[0].file;
+            var kinds = ["gif", "webp"];
+            var sizes = ["md", "sm", "hd", "xs"];
+            var pick = null;
+            for (var i = 0; i < kinds.length && !pick; i++) {
+                for (var j = 0; j < sizes.length && !pick; j++) {
+                    var f = file[sizes[j]] && file[sizes[j]][kinds[i]];
+                    if (f && f.url) pick = f;
+                }
+            }
+            var big = null;
+            for (var k = 0; k < kinds.length && !big; k++) {
+                var h = file.hd && file.hd[kinds[k]];
+                if (h && h.url) big = h.url;
+            }
+            if (pick) ShowGif(content, pick.url, pick.width, pick.height, big, restore);
+            else restore();
+        })
+        .catch(restore);
+}
+
+/* Messages */
+
+function DrawText(el, m) {
+    el.textContent = "";
+    var shown = ShownText(m);
+    if (shown) WriteText(el, shown);
+
+    if (m.edited) {
+        var label = document.createElement("span");
+        label.className = "Edited";
+        label.textContent = "(edited)";
+        var line = el.lastChild || el.appendChild(document.createElement("div"));
+        (line.querySelector(".Bullet") || line).appendChild(label);
+    }
+}
+
+function FormatTime(created) {
+    var date = new Date(created);
+    var now = new Date();
+    var time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    if (date.toDateString() === now.toDateString()) return time;
+
+    var options = { month: "short", day: "numeric" };
+    if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
+    return date.toLocaleDateString("en-US", options) + ", " + time;
+}
+
+function RefreshTimes() {
+    Page.querySelectorAll(".Item").forEach(function (item) {
+        var m = ById[item.dataset.id];
+        if (m) item.querySelector(".Time").textContent = FormatTime(m.created);
+    });
+}
+
+function ComesBefore(first, second) {
+    if (first.created !== second.created) return first.created < second.created;
+    return first.id < second.id;
+}
+
+function PlaceItem(item, m) {
+    var before = null;
+    var el = Page.lastElementChild;
+
+    while (el) {
+        if (el !== item) {
+            if (ComesBefore(ById[el.dataset.id], m)) break;
+            before = el;
+        }
+        el = el.previousElementSibling;
+    }
+
+    if (item.parentNode === Page && item.nextElementSibling === before) return;
+    Page.insertBefore(item, before);
+}
+
+function AddMessage(m) {
+    var user = GetUser(m.uid);
+    var item = document.createElement("div");
+    item.className = "Item";
+    item.id = "m" + m.id;
+    item.dataset.id = m.id;
+    item.dataset.uid = m.uid;
+    item.tabIndex = 0;
+    item.classList.toggle("Pending", m.pending);
+
+    if (m.replyTo) {
+        item.classList.add("HasReply");
+
+        var reply = document.createElement("div");
+        reply.dataset.target = m.replyTo;
+        DrawPreview(reply, m.replyTo);
+
+        item.appendChild(reply);
+
+        var connector = document.createElement("div");
+        connector.className = "Connector";
+        item.appendChild(connector);
+    }
+
+    var main = document.createElement("div");
+    main.className = "Message Main";
+    main.appendChild(Avatar(user));
+
+    var content = document.createElement("div");
+    content.className = "Content";
+
+    var name = document.createElement("div");
+    name.className = "DisplayName";
+    name.appendChild(document.createTextNode(""));
+    SetAuthor(name, user);
+    var time = document.createElement("span");
+    time.className = "Time";
+    time.textContent = FormatTime(m.created);
+    name.appendChild(time);
+
+    var text = document.createElement("div");
+    text.className = "Text";
+    DrawText(text, m);
+
+    content.appendChild(name);
+    content.appendChild(text);
+
+    m.images.forEach(function (url) {
+        var photo = document.createElement("img");
+        photo.className = "Photo";
+        photo.onerror = function () { photo.remove(); };
+        photo.src = url;
+        photo.width = 800;
+        photo.height = 534;
+        photo.alt = "";
+        content.appendChild(photo);
+    });
+
+    main.appendChild(content);
+    item.appendChild(main);
+
+    PlaceItem(item, m);
+    DrawGif(content, m);
+}
+
+function UpsertMessage(m) {
+    var old = ById[m.id];
+    delete Parents[m.id];
+    StopParentListener(m.id);
+    EnsureProfileListener(m.uid);
+
+    if (!old) {
+        ById[m.id] = m;
+        AddMessage(m);
+        RefreshPreviews(m.id);
+        if (ReplyingTo === m.id) DrawBar();
+        return;
+    }
+
+    var textChanged = old.text !== m.text;
+    var editedChanged = old.edited !== m.edited;
+    var timeChanged = old.created !== m.created;
+    m.hidden = old.hidden;
+    Object.assign(old, m);
+
+    var item = GetItem(old.id);
+    item.classList.toggle("Pending", old.pending);
+
+    if (timeChanged) {
+        item.querySelector(".Time").textContent = FormatTime(old.created);
+        PlaceItem(item, old);
+    }
+
+    if (textChanged) {
+        DrawText(item.querySelector(".Text"), old);
+        RefreshPreviews(old.id);
+        DrawGif(item.querySelector(".Content"), old);
+        SyncEdit(old);
+    } else if (editedChanged) {
+        DrawText(item.querySelector(".Text"), old);
+    }
+}
+
+function MessageGone(id) {
+    Parents[id] = null;
+    StopParentListener(id);
+
+    if (MenuItem && MenuItem.dataset.id === id) CloseMenu();
+    if (Editing && Editing.id === id) {
+        StopEdit();
+        ShowNotice("The Message You Were Editing Was Deleted.");
+    }
+    if (ReplyingTo === id) SetReply(null);
+    StopSpeaking(id);
+    RefreshPreviews(id);
+}
+
+function RemoveMessage(id, deleted) {
+    var item = GetItem(id);
+    if (MenuItem && MenuItem === item) CloseMenu();
+    if (item) item.remove();
+    delete ById[id];
+
+    if (deleted) {
+        MessageGone(id);
+        return;
+    }
+
+    if (ReplyingTo === id || (Editing && Editing.id === id)) WatchParent(id);
+    RefreshPreviews(id);
+}
+
+/* Scrolling */
+
+function IsAtBottom() {
+    return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+}
+
+function ScrollToBottom() {
+    Stuck = true;
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+}
+
+function KeepBottom(change) {
+    var atBottom = IsAtBottom();
+    change();
+    if (atBottom) ScrollToBottom();
+}
+
+function KeepPlace(change) {
+    if (Stuck && Menu.hidden) {
+        change();
+        ScrollToBottom();
+        return;
+    }
+
+    var edge = ChatHeader.offsetHeight;
+    var anchors = Array.prototype.filter.call(Page.children, function (el) {
+        return el.getBoundingClientRect().bottom > edge;
+    }).slice(0, 5);
+    var tops = anchors.map(function (el) { return el.getBoundingClientRect().top; });
+
+    change();
+
+    for (var i = 0; i < anchors.length; i++) {
+        if (!anchors[i].isConnected) continue;
+        var moved = anchors[i].getBoundingClientRect().top - tops[i];
+        if (Math.abs(moved) >= 1) window.scrollBy({ top: moved, behavior: "instant" });
+        break;
+    }
+}
+
+if ("ResizeObserver" in window) {
+    new ResizeObserver(function () {
+        if (Stuck && Menu.hidden && !ChatContainer.hidden) ScrollToBottom();
+    }).observe(Page);
+}
+
+/* Composer */
+
+var NoticeTimer;
+
+function ShowNotice(text) {
+    clearTimeout(NoticeTimer);
+    KeepBottom(function () {
+        Notice.textContent = text;
+        Notice.hidden = false;
+    });
+    NoticeTimer = setTimeout(HideNotice, 6000);
+}
+
+function HideNotice() {
+    clearTimeout(NoticeTimer);
+    if (Notice.hidden) return;
+    KeepBottom(function () { Notice.hidden = true; });
+}
+
+function GetErrorCode(error) {
+    return error.code || error.message;
+}
+
+function ResizeInput() {
+    KeepBottom(function () {
+        Input.style.height = "auto";
+        if (Input.scrollHeight) Input.style.height = Input.scrollHeight + "px";
+    });
+}
+
+function DrawBar() {
+    KeepBottom(function () {
+        var target = ReplyingTo === null ? null : Find(ReplyingTo);
+        ReplyBar.hidden = ReplyingTo === null && !Editing;
+        document.getElementById("BarText").textContent = Editing ? "Editing message" : "Replying to";
+        document.getElementById("BarName").textContent =
+            !Editing && target ? GetUser(target.uid).name : "";
+    });
+}
+
+function SetInput(value) {
+    Input.value = value;
+    ResizeInput();
+}
+
+function FocusInput() {
+    Input.focus({ preventScroll: true });
+}
+
+function SetReply(id) {
+    if (id !== null && !Find(id)) return;
+    if (Editing) StopEdit();
+    ReplyingTo = id;
+    DrawBar();
+}
+
+function StartEdit(id) {
+    var m = Find(id);
+    if (!m || !CurrentUser || m.uid !== CurrentUser.uid) return;
+    if (Editing) StopEdit();
+    Editing = { id: id, original: m.text, draft: Input.value, replyTo: ReplyingTo };
+    ReplyingTo = null;
+    DrawBar();
+    SetInput(m.text);
+    FocusInput();
+    Input.setSelectionRange(Input.value.length, Input.value.length);
+}
+
+function StopEdit() {
+    var was = Editing;
+    Editing = null;
+    ReplyingTo = was.replyTo !== null && Parents[was.replyTo] !== null ? was.replyTo : null;
+    if (ReplyingTo !== null && !Find(ReplyingTo)) WatchParent(ReplyingTo);
+    DrawBar();
+    SetInput(was.draft);
+}
+
+function SyncEdit(m) {
+    if (!Editing || Editing.id !== m.id || m.text === Editing.original) return;
+    if (Input.value === Editing.original) SetInput(m.text);
+    else ShowNotice("This Message Was Changed Elsewhere. Saving Will Replace That Change.");
+    Editing.original = m.text;
+}
+
+function CancelBar() {
+    if (Editing) StopEdit();
+    else SetReply(null);
+}
+
+function ReturnText(text, replyTo) {
+    function join(current) { return current ? text + "\n" + current : text; }
+
+    if (Editing) {
+        Editing.draft = join(Editing.draft);
+        return;
+    }
+    SetInput(join(Input.value));
+    if (ReplyingTo === null && replyTo !== null) SetReply(replyTo);
+}
+
+function SaveEdit(id, text, previous) {
+    var session = ChatSession;
+
+    updateDoc(doc(Db, "Messages", id), { Content: text, UpdatedAt: serverTimestamp() })
+        .catch(function (error) {
+            if (session !== ChatSession) return;
+            ShowNotice("Unable To Edit Message: " + GetErrorCode(error));
+            if (!Editing && !Input.value && Find(id)) {
+                StartEdit(id);
+                if (!Editing) return;
+                if (previous !== null) Editing.original = previous;
+                SetInput(text);
+            }
+        });
+}
+
+function Send() {
+    if (!CurrentUser || Input.disabled) return;
+
+    var text = Input.value.trim().replace(/(\n>[ \t]*)+$/, "").trim();
+
+    if (!text) {
+        if (Editing) ShowNotice("A Message Cannot Be Empty.");
+        return;
+    }
+    if (text.length > MessageLengthLimit) {
+        ShowNotice("Messages Cannot Exceed 10,000 Characters.");
+        return;
+    }
+
+    HideNotice();
+
+    if (Editing) {
+        var id = Editing.id;
+        var m = Find(id);
+        var previous = m ? m.text : null;
+        StopEdit();
+        if (text !== previous) SaveEdit(id, text, previous);
+        return;
+    }
+
+    var session = ChatSession;
+    var replyTo = ReplyingTo;
+
+    SetReply(null);
+    SetInput("");
+    PendingJump = null;
+    ScrollToBottom();
+
+    addDoc(collection(Db, "Messages"), {
+        Uid: CurrentUser.uid,
+        Content: text,
+        Type: "Text",
+        Attachments: [],
+        CreatedAt: serverTimestamp(),
+        UpdatedAt: null,
+        ReplyTo: replyTo
+    }).catch(function (error) {
+        if (session !== ChatSession) return;
+        ShowNotice("Unable To Send Message: " + GetErrorCode(error));
+        ReturnText(text, replyTo);
+    });
+}
+
+function DeleteMessage(id) {
+    var m = Find(id);
+    if (!m || !CurrentUser || m.uid !== CurrentUser.uid) return;
+    if (!window.confirm("Permanently Delete This Message?")) return;
+
+    var session = ChatSession;
+    if (Editing && Editing.id === id) StopEdit();
+    if (ReplyingTo === id) SetReply(null);
+
+    deleteDoc(doc(Db, "Messages", id))
+        .then(function () {
+            if (session !== ChatSession) return;
+            KeepPlace(function () { RemoveMessage(id, true); });
+            UpdateStatus();
+        })
+        .catch(function (error) {
+            if (session !== ChatSession) return;
+            ShowNotice("Unable To Delete Message: " + GetErrorCode(error));
+        });
+}
+
+function CopyText(text) {
+    function fallback() {
+        var box = document.createElement("textarea");
+        box.value = text;
+        box.style.position = "fixed";
+        box.style.opacity = "0";
+        document.body.appendChild(box);
+        box.select();
+        document.execCommand("copy");
+        box.remove();
+    }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).catch(fallback);
+    else fallback();
+}
+
+/* Speech */
+
+var SpeechUtterance = null;
+var SpeechId = null;
+var SpeechVoice = null;
+
+function PickVoice() {
+    if (!("speechSynthesis" in window)) return;
+    var voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return;
+
+    var lang = navigator.language || "en-US";
+    var base = lang.slice(0, 2).toLowerCase();
+    var matches = voices.filter(function (v) { return v.lang.slice(0, 2).toLowerCase() === base; });
+
+    SpeechVoice =
+        matches.filter(function (v) { return v.localService && v.lang === lang; })[0] ||
+        matches.filter(function (v) { return v.localService; })[0] ||
+        null;
+}
+
+if ("speechSynthesis" in window) {
+    PickVoice();
+    window.speechSynthesis.addEventListener("voiceschanged", PickVoice);
+}
+
+function StopSpeaking(id) {
+    if (!SpeechUtterance || (id && SpeechId !== id)) return;
+    SpeechUtterance = null;
+    SpeechId = null;
+    window.speechSynthesis.cancel();
+}
+
+function SpeakMessage(m) {
+    if (!("speechSynthesis" in window)) return;
+
+    if (SpeechUtterance) {
+        var same = SpeechId === m.id;
+        StopSpeaking();
+        if (same) return;
+    }
+
+    var name = GetUser(m.uid).name.replace(/([a-z])([A-Z])/g, "$1 $2");
+    var body = ShownText(m)
+        .replace(/\|\|.*?\|\|/g, "spoiler")
+        .replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, "$1")
+        .replace(/(?<![\w/.])(?:https?:\/\/|www\.)[^\s<]+/gi, "link")
+        .replace(/^(> |- )/gm, "")
+        .replace(/(\*\*\*|\*\*|\*|__|~~)/g, "")
+        .replace(/[‘’]/g, "'")
+        .replace(/\s*\n+\s*/g, ". ")
+        .trim();
+
+    var line;
+    if (body) line = name + " said " + body;
+    else if (m.images.length) line = name + " sent an image";
+    else line = name + " sent a GIF";
+
+    if (!/[.!?]$/.test(line)) line += ".";
+
+    var utterance = new SpeechSynthesisUtterance(line);
+    utterance.rate = 1.1;
+    if (SpeechVoice) {
+        utterance.voice = SpeechVoice;
+        utterance.lang = SpeechVoice.lang;
+    }
+    utterance.onend = utterance.onerror = function () {
+        if (SpeechUtterance === utterance) SpeechUtterance = null;
+    };
+
+    SpeechUtterance = utterance;
+    SpeechId = m.id;
+    window.speechSynthesis.speak(utterance);
+}
+
+function ContinueQuote() {
+    var before = Input.value.slice(0, Input.selectionStart);
+    var line = before.slice(before.lastIndexOf("\n") + 1);
+    if (!/^> /.test(line)) return false;
+
+    if (!document.execCommand("insertText", false, "\n> ")) {
+        Input.setRangeText("\n> ", Input.selectionStart, Input.selectionEnd, "end");
+        ResizeInput();
+    }
+    return true;
+}
+
+/* Context menu */
+
+var MenuItem = null;
+
+function CloseMenu() {
+    Menu.hidden = true;
+    if (MenuItem) MenuItem.classList.remove("MenuOpen");
+    MenuItem = null;
+}
+
+function MenuButton(icon, label, run, danger) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "MenuItem" + (danger ? " Danger" : "");
+    var span = document.createElement("span");
+    span.textContent = label;
+    b.appendChild(span);
+    b.insertAdjacentHTML("beforeend", Icon(icon));
+    b.addEventListener("click", function () {
+        CloseMenu();
+        run();
+    });
+    return b;
+}
+
+function BuildMenu(m) {
+    Menu.textContent = "";
+    var id = m.id;
+    var mine = CurrentUser && m.uid === CurrentUser.uid;
+    var groups = [];
+
+    var respond = [MenuButton("reply", "Reply", function () { SetReply(id); FocusInput(); })];
+    if (mine) respond.push(MenuButton("pencil", "Edit message", function () { StartEdit(id); }));
+    groups.push(respond);
+
+    var share = [];
+    if (m.text) share.push(MenuButton("copy", "Copy text", function () { if (Find(id)) CopyText(Find(id).text); }));
+    share.push(MenuButton("volume", "Speak Message", function () { if (Find(id)) SpeakMessage(Find(id)); }));
+    groups.push(share);
+
+    if (mine) groups.push([MenuButton("trash", "Delete message", function () { DeleteMessage(id); }, true)]);
+
+    groups.forEach(function (group, i) {
+        if (i) {
+            var sep = document.createElement("div");
+            sep.className = "MenuSep";
+            Menu.appendChild(sep);
+        }
+        group.forEach(function (button) { Menu.appendChild(button); });
+    });
+}
+
+function OpenMenu(item, x, y) {
+    CloseMenu();
+    var m = ById[item.dataset.id];
+    if (!m) return;
+    MenuItem = item;
+    item.classList.add("MenuOpen");
+    BuildMenu(m);
+    Menu.hidden = false;
+    var width = Menu.offsetWidth;
+    var height = Menu.offsetHeight;
+    var flipX = x + width > document.documentElement.clientWidth - 8;
+    var flipY = y + height > document.documentElement.clientHeight - 8;
+    Menu.style.left = Math.max(8, flipX ? x - width : x) + "px";
+    Menu.style.top = Math.max(8, flipY ? y - height : y) + "px";
+}
+
+document.addEventListener("contextmenu", function (e) {
+    if (Menu.contains(e.target)) {
+        e.preventDefault();
+        return;
+    }
+    CloseMenu();
+
+    var item = e.target.closest(".Item");
+    if (!item) return;
+    e.preventDefault();
+    OpenMenu(item, e.clientX, e.clientY);
+});
+
+/* Touch gestures */
+
+var PressTimer;
+var Press = null;
+var LongPressMs = 450;
+var SwipeAt = 56;
+var SwipeMax = 72;
+
+function Buzz() {
+    if (navigator.vibrate) navigator.vibrate(10);
+}
+
+function ResetSwipe(item) {
+    item.style.transition = "transform 150ms ease";
+    item.style.transform = "";
+    setTimeout(function () { item.style.transition = ""; }, 170);
+}
+
+document.addEventListener("touchstart", function (e) {
+    clearTimeout(PressTimer);
+    PendingJump = null;
+    if (e.touches.length !== 1) {
+        if (Press && Press.swiping) ResetSwipe(Press.item);
+        Press = null;
+        return;
+    }
+    var item = e.target.closest(".Item");
+    if (!item) {
+        Press = null;
+        return;
+    }
+    var t = e.touches[0];
+    Press = { item: item, x: t.clientX, y: t.clientY, dx: 0, swiping: false, opened: false, buzzed: false };
+    PressTimer = setTimeout(function () {
+        if (!Press || Press.swiping || !Press.item.isConnected) return;
+        Press.opened = true;
+        OpenMenu(item, Press.x, Press.y);
+        Buzz();
+    }, LongPressMs);
+}, { passive: true });
+
+document.addEventListener("touchmove", function (e) {
+    if (!Press || Press.opened) return;
+    var t = e.touches[0];
+    var dx = t.clientX - Press.x;
+    var dy = t.clientY - Press.y;
+
+    if (!Press.swiping) {
+        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearTimeout(PressTimer);
+        if (dx > 10 && dx > Math.abs(dy) * 1.5) Press.swiping = true;
+        else return;
+    }
+
+    Press.dx = dx;
+    Press.item.style.transform = "translateX(" + Math.min(Math.max(dx, 0), SwipeMax) + "px)";
+    if (dx >= SwipeAt && !Press.buzzed) {
+        Press.buzzed = true;
+        Buzz();
+    }
+}, { passive: true });
+
+document.addEventListener("touchend", function (e) {
+    clearTimeout(PressTimer);
+    if (!Press) return;
+    var p = Press;
+    Press = null;
+
+    if (p.opened) {
+        if (e.cancelable) e.preventDefault();
+        return;
+    }
+    if (p.swiping) {
+        ResetSwipe(p.item);
+        if (p.dx >= SwipeAt && p.item.isConnected) {
+            SetReply(p.item.dataset.id);
+            FocusInput();
+        }
+    }
+});
+
+document.addEventListener("touchcancel", function () {
+    clearTimeout(PressTimer);
+    if (Press && Press.swiping) ResetSwipe(Press.item);
+    Press = null;
+});
+
+/* Lightbox */
+
+var Lightbox = document.createElement("div");
+Lightbox.className = "Lightbox";
+Lightbox.hidden = true;
+document.body.appendChild(Lightbox);
+
+function OpenLightbox(source) {
+    var url = source.dataset.full || source.currentSrc || source.src;
+
+    var big;
+    if (/\.(mp4|webm)$/i.test(url.split("?")[0])) {
+        big = document.createElement("video");
+        big.autoplay = true;
+        big.loop = true;
+        big.muted = true;
+        big.setAttribute("playsinline", "");
+    } else {
+        big = document.createElement("img");
+        big.alt = "";
+    }
+    big.src = url;
+
+    big.addEventListener("click", function (e) {
+        e.stopPropagation();
+
+        if (big.classList.contains("Zoomed")) {
+            big.classList.remove("Zoomed");
+
+            big.addEventListener("transitionend", function ResetZoomOrigin(event) {
+                if (event.propertyName !== "transform") return;
+                big.style.transformOrigin = "center center";
+                big.removeEventListener("transitionend", ResetZoomOrigin);
+            });
+        } else {
+            var rect = big.getBoundingClientRect();
+            var x = ((e.clientX - rect.left) / rect.width) * 100;
+            var y = ((e.clientY - rect.top) / rect.height) * 100;
+
+            big.style.transformOrigin = x + "% " + y + "%";
+            big.classList.add("Zoomed");
+        }
+    });
+
+    Lightbox.textContent = "";
+    Lightbox.appendChild(big);
+    Lightbox.hidden = false;
+    CloseMenu();
+}
+
+function CloseLightbox() {
+    Lightbox.hidden = true;
+    Lightbox.textContent = "";
+}
+
+/* Chat data */
+
+function IsMessageId(value) {
+    return typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+}
+
+function ReadMessage(snapshot) {
+    var data = snapshot.data({ serverTimestamps: "estimate" });
+    var attachments = Array.isArray(data.Attachments) ? data.Attachments : [];
+
+    return {
+        id: snapshot.id,
+        uid: typeof data.Uid === "string" ? data.Uid : "",
+        text: typeof data.Content === "string" ? data.Content : "",
+        replyTo: IsMessageId(data.ReplyTo) ? data.ReplyTo : null,
+        created: data.CreatedAt && data.CreatedAt.toMillis ? data.CreatedAt.toMillis() : Date.now(),
+        edited: !!data.UpdatedAt,
+        images: attachments.filter(function (url) {
+            return typeof url === "string" && /^https:\/\//i.test(url);
+        }).slice(0, 4),
+        pending: snapshot.metadata.hasPendingWrites,
+        hidden: null
+    };
+}
+
+function StopParentListener(id) {
+    var unsubscribe = ParentListeners.get(id);
+    if (!unsubscribe) return;
+    ParentListeners.delete(id);
+    unsubscribe();
+}
+
+function WatchParent(id) {
+    if (ById[id] || Parents[id] === null || ParentListeners.has(id) || !CurrentUser) return;
+
+    var session = ChatSession;
+
+    ParentListeners.set(id, onSnapshot(
+        doc(Db, "Messages", id),
+        { includeMetadataChanges: true },
+        function (snapshot) {
+            if (session !== ChatSession || ById[id]) return;
+
+            KeepPlace(function () {
+                if (!snapshot.exists()) {
+                    if (!snapshot.metadata.fromCache) MessageGone(id);
+                    return;
+                }
+
+                var old = Parents[id];
+                var m = ReadMessage(snapshot);
+                var gif = FindGif(m.text);
+                m.hidden = gif ? gif.url : null;
+                Parents[id] = m;
+                EnsureProfileListener(m.uid);
+                RefreshPreviews(id);
+                if (ReplyingTo === id) DrawBar();
+                if (old && old.text !== m.text) SyncEdit(m);
+            });
+        },
+        function () {
+            if (session !== ChatSession) return;
+            StopParentListener(id);
+        }
+    ));
+}
+
+function UpdateStatus() {
+    var text = LoadError;
+    if (!text && !Page.childElementCount) {
+        text = LatestLoaded ? "No Messages Yet. Start The Conversation." : "Loading Messages...";
+    }
+    ChatStatus.textContent = text;
+    ChatStatus.hidden = !text;
+}
+
+function ListenToPage(page) {
+    var session = ChatSession;
+    var bounded = !!page.end;
+    var parts = [collection(Db, "Messages"), orderBy("CreatedAt", "desc")];
+
+    if (page.after) parts.push(startAfter(page.after));
+    parts.push(bounded ? endAt(page.end) : limit(MessagePageSize));
+
+    var unsubscribe = onSnapshot(
+        query.apply(null, parts),
+        { includeMetadataChanges: true },
+        function (snapshot) {
+            if (session !== ChatSession || page.stop !== unsubscribe) return;
+
+            LoadError = "";
+            KeepPlace(function () {
+                snapshot.docChanges({ includeMetadataChanges: true }).reverse().forEach(function (change) {
+                    if (change.type === "removed") RemoveMessage(change.doc.id, bounded);
+                    else UpsertMessage(ReadMessage(change.doc));
+                });
+            });
+
+            if (!bounded && !snapshot.metadata.fromCache) SettlePage(page, snapshot.docs);
+            UpdateStatus();
+        },
+        function (error) {
+            if (session !== ChatSession) return;
+
+            if (page.after) {
+                MessagePages.splice(MessagePages.indexOf(page), 1);
+                IsLoadingOlder = false;
+                PendingJump = null;
+                ShowNotice("Unable To Load Older Messages: " + GetErrorCode(error));
+            } else {
+                LoadError = "Unable To Load Messages: " + GetErrorCode(error);
+                UpdateStatus();
+            }
+        }
+    );
+
+    page.stop = unsubscribe;
+}
+
+function SettlePage(page, documents) {
+    var committed = documents.filter(function (d) { return !d.metadata.hasPendingWrites; });
+    var end = committed[committed.length - 1] || null;
+
+    if (page.after) IsLoadingOlder = false;
+    else LatestLoaded = true;
+
+    HasMoreMessages = !!end && documents.length === MessagePageSize;
+
+    if (end) {
+        OldestSnapshot = end;
+        page.end = end;
+        page.stop();
+        ListenToPage(page);
+    } else if (page.after) {
+        page.stop();
+        MessagePages.splice(MessagePages.indexOf(page), 1);
+    }
+
+    var session = ChatSession;
+    setTimeout(function () {
+        if (session !== ChatSession) return;
+        if (PendingJump) ContinueJump();
+        else if (window.scrollY < 200) LoadOlderMessages();
+    }, 0);
+}
+
+function WatchPage(after) {
+    var page = { after: after, end: null, stop: null };
+    MessagePages.push(page);
+    ListenToPage(page);
+}
+
+function LoadOlderMessages() {
+    if (IsLoadingOlder || !HasMoreMessages || !OldestSnapshot || !CurrentUser) return;
+
+    IsLoadingOlder = true;
+    WatchPage(OldestSnapshot);
+}
+
+function StopChat() {
+    ChatSession += 1;
+
+    MessagePages.forEach(function (page) { if (page.stop) page.stop(); });
+    ParentListeners.forEach(function (unsubscribe) { unsubscribe(); });
+    ParentListeners.clear();
+    StopProfileListeners();
+
+    CloseMenu();
+    CloseLightbox();
+    StopSpeaking();
+    HideNotice();
+
+    MessagePages = [];
+    ById = Object.create(null);
+    Parents = Object.create(null);
+    OldestSnapshot = null;
+    HasMoreMessages = false;
+    IsLoadingOlder = false;
+    LatestLoaded = false;
+    LoadError = "";
+    PendingJump = null;
+    Stuck = true;
+    Page.textContent = "";
+
+    ReplyingTo = null;
+    Editing = null;
+    DrawBar();
+    SetInput("");
+    UpdateStatus();
+}
+
+function StartChat() {
+    StopChat();
+    WatchPage(null);
+}
+
+function SetChatAvailable(available) {
+    ProfileSettingsButton.disabled = !available;
+    Input.disabled = !available;
+}
+
+/* Presence */
+
+function SetPresenceStatus(status) {
     if (
         !PresenceConnectionRef ||
         !CurrentUser ||
         PresenceUserId !== CurrentUser.uid ||
-        CurrentPresenceStatus === Status
+        CurrentPresenceStatus === status
     ) {
         return;
     }
 
-    CurrentPresenceStatus = Status;
+    CurrentPresenceStatus = status;
 
     UpdateDatabaseValues(PresenceConnectionRef, {
-        Status: Status,
+        Status: status,
         LastChanged: DatabaseServerTimestamp()
-    }).catch(() => {
+    }).catch(function () {
         CurrentPresenceStatus = null;
     });
 }
 
 function UpdateLastActive() {
-    if (
-        !CurrentUser ||
-        !PresenceConnectionRef ||
-        PresenceUserId !== CurrentUser.uid
-    ) {
-        return;
-    }
+    if (!CurrentUser || !PresenceConnectionRef || PresenceUserId !== CurrentUser.uid) return;
 
-    const Now = Date.now();
+    var now = Date.now();
+    if (now - PresenceLastActiveWriteAt < 3000) return;
 
-    if (Now - PresenceLastActiveWriteAt < 3000) {
-        return;
-    }
-
-    PresenceLastActiveWriteAt = Now;
+    PresenceLastActiveWriteAt = now;
 
     UpdateDatabaseValues(PresenceConnectionRef, {
         LastActive: DatabaseServerTimestamp()
-    }).catch(() => {
+    }).catch(function () {
         PresenceLastActiveWriteAt = 0;
     });
 }
@@ -612,29 +1550,21 @@ function ClearPresenceInactivityTimeout() {
 function SchedulePresenceAway() {
     ClearPresenceInactivityTimeout();
 
-    if (document.hidden || !PresenceConnectionRef) {
-        return;
-    }
+    if (document.hidden || !PresenceConnectionRef) return;
 
-    PresenceInactivityTimeout = window.setTimeout(() => {
+    PresenceInactivityTimeout = window.setTimeout(function () {
         SetPresenceStatus("Away");
         PresenceInactivityTimeout = null;
     }, 60000);
 }
 
-function HandleSiteActivity(Event) {
-    if (!CurrentUser || document.hidden) {
-        return;
-    }
+function HandleSiteActivity(e) {
+    if (!CurrentUser || document.hidden) return;
 
-    if (Event?.type === "pointermove") {
-        const Now = Date.now();
-
-        if (Now - PresenceLastPointerMoveAt < 1500) {
-            return;
-        }
-
-        PresenceLastPointerMoveAt = Now;
+    if (e && e.type === "pointermove") {
+        var now = Date.now();
+        if (now - PresenceLastPointerMoveAt < 1500) return;
+        PresenceLastPointerMoveAt = now;
     }
 
     UpdateLastActive();
@@ -652,16 +1582,14 @@ function HandleVisibilityChange() {
     HandleSiteActivity();
 }
 
+var PresenceActivityEvents = ["pointerdown", "pointermove", "keydown", "click", "wheel", "touchstart"];
+
 function AttachPresenceActivityListeners() {
     if (PresenceActivityListenersAttached) return;
 
-    document.addEventListener("pointerdown", HandleSiteActivity, true);
-    document.addEventListener("pointermove", HandleSiteActivity, true);
-    document.addEventListener("keydown", HandleSiteActivity, true);
-    document.addEventListener("click", HandleSiteActivity, true);
-    document.addEventListener("scroll", HandleSiteActivity, true);
-    document.addEventListener("wheel", HandleSiteActivity, true);
-    document.addEventListener("touchstart", HandleSiteActivity, true);
+    PresenceActivityEvents.forEach(function (type) {
+        document.addEventListener(type, HandleSiteActivity, true);
+    });
     document.addEventListener("visibilitychange", HandleVisibilityChange);
 
     PresenceActivityListenersAttached = true;
@@ -670,95 +1598,69 @@ function AttachPresenceActivityListeners() {
 function RemovePresenceActivityListeners() {
     if (!PresenceActivityListenersAttached) return;
 
-    document.removeEventListener("pointerdown", HandleSiteActivity, true);
-    document.removeEventListener("pointermove", HandleSiteActivity, true);
-    document.removeEventListener("keydown", HandleSiteActivity, true);
-    document.removeEventListener("click", HandleSiteActivity, true);
-    document.removeEventListener("scroll", HandleSiteActivity, true);
-    document.removeEventListener("wheel", HandleSiteActivity, true);
-    document.removeEventListener("touchstart", HandleSiteActivity, true);
+    PresenceActivityEvents.forEach(function (type) {
+        document.removeEventListener(type, HandleSiteActivity, true);
+    });
     document.removeEventListener("visibilitychange", HandleVisibilityChange);
 
     PresenceActivityListenersAttached = false;
 }
 
-function StartPresence(User) {
-    if (PresenceUserId === User.uid && PresenceConnectedUnsubscribe) {
-        return;
-    }
+function StartPresence(user) {
+    if (PresenceUserId === user.uid && PresenceConnectedUnsubscribe) return;
 
     StopPresence();
 
-    PresenceUserId = User.uid;
+    PresenceUserId = user.uid;
     AttachPresenceActivityListeners();
 
-    const ConnectedRef = DatabaseRef(RealtimeDb, ".info/connected");
+    function isStale() {
+        return PresenceUserId !== user.uid || !CurrentUser || CurrentUser.uid !== user.uid;
+    }
 
     PresenceConnectedUnsubscribe = OnDatabaseValue(
-        ConnectedRef,
-        async (Snapshot) => {
-            if (Snapshot.val() !== true) {
+        DatabaseRef(RealtimeDb, ".info/connected"),
+        function (snapshot) {
+            if (snapshot.val() !== true) {
                 PresenceConnectionRef = null;
                 CurrentPresenceStatus = null;
                 ClearPresenceInactivityTimeout();
                 return;
             }
 
-            if (
-                PresenceConnectionRef ||
-                PresenceUserId !== User.uid ||
-                CurrentUser?.uid !== User.uid
-            ) {
-                return;
-            }
+            if (PresenceConnectionRef || isStale()) return;
 
-            const UserConnectionsRef = DatabaseRef(
-                RealtimeDb,
-                `Presence/${User.uid}`
-            );
+            var connection = DatabasePush(DatabaseRef(RealtimeDb, "Presence/" + user.uid));
+            PresenceConnectionRef = connection;
 
-            const NewConnectionRef = DatabasePush(UserConnectionsRef);
-            PresenceConnectionRef = NewConnectionRef;
+            var initial = document.hidden ? "Away" : "Online";
 
-            const InitialStatus = document.hidden ? "Away" : "Online";
+            onDisconnect(connection).remove()
+                .then(function () {
+                    if (isStale() || PresenceConnectionRef !== connection) {
+                        return RemoveDatabaseValue(connection).catch(function () {});
+                    }
 
-            try {
-                await onDisconnect(NewConnectionRef).remove();
-
-                if (
-                    PresenceUserId !== User.uid ||
-                    CurrentUser?.uid !== User.uid ||
-                    PresenceConnectionRef !== NewConnectionRef
-                ) {
-                    await RemoveDatabaseValue(NewConnectionRef).catch(() => {});
-                    return;
-                }
-
-                await SetDatabaseValue(NewConnectionRef, {
-                    Status: InitialStatus,
-                    LastActive: DatabaseServerTimestamp(),
-                    LastChanged: DatabaseServerTimestamp()
+                    return SetDatabaseValue(connection, {
+                        Status: initial,
+                        LastActive: DatabaseServerTimestamp(),
+                        LastChanged: DatabaseServerTimestamp()
+                    }).then(function () {
+                        PresenceLastActiveWriteAt = Date.now();
+                        CurrentPresenceStatus = initial;
+                        if (initial === "Online") SchedulePresenceAway();
+                    });
+                })
+                .catch(function () {
+                    if (PresenceConnectionRef === connection) {
+                        PresenceConnectionRef = null;
+                        CurrentPresenceStatus = null;
+                    }
                 });
-
-                PresenceLastActiveWriteAt = Date.now();
-
-                CurrentPresenceStatus = InitialStatus;
-
-                if (InitialStatus === "Online") {
-                    SchedulePresenceAway();
-                }
-            } catch (Error) {
-                if (PresenceConnectionRef === NewConnectionRef) {
-                    PresenceConnectionRef = null;
-                    CurrentPresenceStatus = null;
-                }
-            }
         }
     );
 
-    if (!document.hidden) {
-        SchedulePresenceAway();
-    }
+    if (!document.hidden) SchedulePresenceAway();
 }
 
 function StopPresence() {
@@ -770,7 +1672,7 @@ function StopPresence() {
     ClearPresenceInactivityTimeout();
     RemovePresenceActivityListeners();
 
-    const PreviousConnectionRef = PresenceConnectionRef;
+    var previous = PresenceConnectionRef;
 
     PresenceConnectionRef = null;
     PresenceUserId = null;
@@ -778,19 +1680,21 @@ function StopPresence() {
     PresenceLastActiveWriteAt = 0;
     PresenceLastPointerMoveAt = 0;
 
-    if (PreviousConnectionRef) {
-        RemoveDatabaseValue(PreviousConnectionRef).catch(() => {});
+    if (previous) {
+        RemoveDatabaseValue(previous).catch(function () {});
     }
 }
 
-function SetAvatarPreview(Url) {
-    ProfileAvatarPreview.onerror = () => {
+/* Avatar cropping */
+
+function SetAvatarPreview(url) {
+    ProfileAvatarPreview.onerror = function () {
         ProfileAvatarPreview.hidden = true;
         ProfileAvatarPreview.removeAttribute("src");
     };
 
-    if (Url) {
-        ProfileAvatarPreview.src = Url;
+    if (url) {
+        ProfileAvatarPreview.src = url;
         ProfileAvatarPreview.hidden = false;
     } else {
         ProfileAvatarPreview.hidden = true;
@@ -810,57 +1714,55 @@ function GetCropScale() {
 }
 
 function ClampCropPosition() {
-    const Scale = GetCropScale();
-    const IsSideways = CropRotation % 180 !== 0;
-    const Width = (IsSideways ? CropImage.naturalHeight : CropImage.naturalWidth) * Scale;
-    const Height = (IsSideways ? CropImage.naturalWidth : CropImage.naturalHeight) * Scale;
-    const LimitX = Math.max(0, (Width - CropSize) / 2);
-    const LimitY = Math.max(0, (Height - CropSize) / 2);
+    var scale = GetCropScale();
+    var sideways = CropRotation % 180 !== 0;
+    var width = (sideways ? CropImage.naturalHeight : CropImage.naturalWidth) * scale;
+    var height = (sideways ? CropImage.naturalWidth : CropImage.naturalHeight) * scale;
+    var limitX = Math.max(0, (width - CropSize) / 2);
+    var limitY = Math.max(0, (height - CropSize) / 2);
 
-    CropOffsetX = Math.min(LimitX, Math.max(-LimitX, CropOffsetX));
-    CropOffsetY = Math.min(LimitY, Math.max(-LimitY, CropOffsetY));
+    CropOffsetX = Math.min(limitX, Math.max(-limitX, CropOffsetX));
+    CropOffsetY = Math.min(limitY, Math.max(-limitY, CropOffsetY));
 }
 
 function RenderCropImage() {
     if (!CropImage) return;
 
-    const Size = AvatarCropMask.offsetWidth;
-
-    if (!Size) return;
+    var size = AvatarCropMask.offsetWidth;
+    if (!size) return;
 
     if (CropSize) {
-        CropOffsetX *= Size / CropSize;
-        CropOffsetY *= Size / CropSize;
+        CropOffsetX *= size / CropSize;
+        CropOffsetY *= size / CropSize;
     }
 
-    CropSize = Size;
+    CropSize = size;
     ClampCropPosition();
 
     AvatarCropImage.style.transform =
-        `translate(-50%, -50%) translate(${CropOffsetX}px, ${CropOffsetY}px) ` +
-        `rotate(${CropRotation}deg) scale(${GetCropScale()})`;
+        "translate(-50%, -50%) translate(" + CropOffsetX + "px, " + CropOffsetY + "px) " +
+        "rotate(" + CropRotation + "deg) scale(" + GetCropScale() + ")";
 }
 
-function SetCropZoom(Zoom, PointX = 0, PointY = 0) {
+function SetCropZoom(zoom, pointX, pointY) {
     if (!CropImage) return;
 
-    const NewZoom = Math.min(
-        Number(AvatarCropZoom.max),
-        Math.max(Number(AvatarCropZoom.min), Zoom)
-    );
-    const Ratio = NewZoom / CropZoom;
+    var x = pointX || 0;
+    var y = pointY || 0;
+    var next = Math.min(Number(AvatarCropZoom.max), Math.max(Number(AvatarCropZoom.min), zoom));
+    var ratio = next / CropZoom;
 
-    CropOffsetX = PointX + (CropOffsetX - PointX) * Ratio;
-    CropOffsetY = PointY + (CropOffsetY - PointY) * Ratio;
-    CropZoom = NewZoom;
-    AvatarCropZoom.value = String(NewZoom);
+    CropOffsetX = x + (CropOffsetX - x) * ratio;
+    CropOffsetY = y + (CropOffsetY - y) * ratio;
+    CropZoom = next;
+    AvatarCropZoom.value = String(next);
 
     RenderCropImage();
 }
 
-function MoveCrop(DistanceX, DistanceY) {
-    CropOffsetX += DistanceX;
-    CropOffsetY += DistanceY;
+function MoveCrop(distanceX, distanceY) {
+    CropOffsetX += distanceX;
+    CropOffsetY += distanceY;
 
     RenderCropImage();
 }
@@ -868,106 +1770,111 @@ function MoveCrop(DistanceX, DistanceY) {
 function RotateCrop() {
     if (!CropImage) return;
 
+    var x = CropOffsetX;
+
     CropRotation = (CropRotation + 90) % 360;
-    [CropOffsetX, CropOffsetY] = [-CropOffsetY, CropOffsetX];
+    CropOffsetX = -CropOffsetY;
+    CropOffsetY = x;
 
     RenderCropImage();
 }
 
-function GetCropPoint(ClientX, ClientY) {
-    const Bounds = AvatarCropViewport.getBoundingClientRect();
+function GetCropPoint(clientX, clientY) {
+    var bounds = AvatarCropViewport.getBoundingClientRect();
 
     return {
-        X: ClientX - Bounds.left - Bounds.width / 2,
-        Y: ClientY - Bounds.top - Bounds.height / 2
+        x: clientX - bounds.left - bounds.width / 2,
+        y: clientY - bounds.top - bounds.height / 2
     };
 }
 
 function GetCropGesture() {
-    const [First, Second = First] = Array.from(CropPointers.values());
+    var points = Array.from(CropPointers.values());
+    var first = points[0];
+    var second = points[1] || first;
 
     return {
-        X: (First.X + Second.X) / 2,
-        Y: (First.Y + Second.Y) / 2,
-        Distance: Math.hypot(Second.X - First.X, Second.Y - First.Y)
+        x: (first.x + second.x) / 2,
+        y: (first.y + second.y) / 2,
+        distance: Math.hypot(second.x - first.x, second.y - first.y)
     };
 }
 
-function HandleCropPointerDown(Event) {
-    if (!CropImage || Event.button !== 0 || CropPointers.size >= 2) return;
+function HandleCropPointerDown(e) {
+    if (!CropImage || e.button !== 0 || CropPointers.size >= 2) return;
 
-    Event.preventDefault();
+    e.preventDefault();
 
-    AvatarCropViewport.setPointerCapture(Event.pointerId);
-    CropPointers.set(Event.pointerId, { X: Event.clientX, Y: Event.clientY });
+    AvatarCropViewport.setPointerCapture(e.pointerId);
+    CropPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     AvatarCropViewport.classList.add("Dragging");
 }
 
-function HandleCropPointerMove(Event) {
-    if (!CropPointers.has(Event.pointerId)) return;
+function HandleCropPointerMove(e) {
+    if (!CropPointers.has(e.pointerId)) return;
 
-    const Before = GetCropGesture();
+    var before = GetCropGesture();
 
-    CropPointers.set(Event.pointerId, { X: Event.clientX, Y: Event.clientY });
+    CropPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-    const After = GetCropGesture();
+    var after = GetCropGesture();
 
-    MoveCrop(After.X - Before.X, After.Y - Before.Y);
+    MoveCrop(after.x - before.x, after.y - before.y);
 
-    if (Before.Distance && After.Distance) {
-        const Point = GetCropPoint(After.X, After.Y);
+    if (before.distance && after.distance) {
+        var point = GetCropPoint(after.x, after.y);
 
-        SetCropZoom(CropZoom * (After.Distance / Before.Distance), Point.X, Point.Y);
+        SetCropZoom(CropZoom * (after.distance / before.distance), point.x, point.y);
     }
 }
 
-function HandleCropPointerEnd(Event) {
-    CropPointers.delete(Event.pointerId);
+function HandleCropPointerEnd(e) {
+    CropPointers.delete(e.pointerId);
 
     if (!CropPointers.size) {
         AvatarCropViewport.classList.remove("Dragging");
     }
 }
 
-function HandleCropWheel(Event) {
-    Event.preventDefault();
+function HandleCropWheel(e) {
+    e.preventDefault();
 
-    const Delta = Event.deltaMode === 1 ? Event.deltaY * 16 : Event.deltaY;
-    const Point = GetCropPoint(Event.clientX, Event.clientY);
+    var delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    var point = GetCropPoint(e.clientX, e.clientY);
 
-    SetCropZoom(CropZoom * Math.exp(-Delta * 0.0015), Point.X, Point.Y);
+    SetCropZoom(CropZoom * Math.exp(-delta * 0.0015), point.x, point.y);
 }
 
-function HandleCropKey(Event) {
+function HandleCropKey(e) {
     if (!CropImage) return;
 
-    const Step = Event.shiftKey ? 32 : 8;
-    const Actions = {
-        ArrowLeft: () => MoveCrop(-Step, 0),
-        ArrowRight: () => MoveCrop(Step, 0),
-        ArrowUp: () => MoveCrop(0, -Step),
-        ArrowDown: () => MoveCrop(0, Step),
-        "+": () => SetCropZoom(CropZoom * 1.1),
-        "=": () => SetCropZoom(CropZoom * 1.1),
-        "-": () => SetCropZoom(CropZoom / 1.1)
+    var step = e.shiftKey ? 32 : 8;
+    var actions = {
+        ArrowLeft: function () { MoveCrop(-step, 0); },
+        ArrowRight: function () { MoveCrop(step, 0); },
+        ArrowUp: function () { MoveCrop(0, -step); },
+        ArrowDown: function () { MoveCrop(0, step); },
+        "+": function () { SetCropZoom(CropZoom * 1.1); },
+        "=": function () { SetCropZoom(CropZoom * 1.1); },
+        "-": function () { SetCropZoom(CropZoom / 1.1); }
     };
 
-    if (Actions[Event.key]) {
-        Event.preventDefault();
-        Actions[Event.key]();
+    if (actions[e.key]) {
+        e.preventDefault();
+        actions[e.key]();
     }
 }
 
-function OpenAvatarCrop(ImageFile) {
+function OpenAvatarCrop(file) {
     CloseAvatarCrop();
 
-    const ImageUrl = URL.createObjectURL(ImageFile);
-    const LoadingImage = new Image();
+    var url = URL.createObjectURL(file);
+    var loading = new Image();
 
-    CropImageUrl = ImageUrl;
+    CropImageUrl = url;
 
-    LoadingImage.onload = () => {
-        if (CropImageUrl !== ImageUrl) return;
+    loading.onload = function () {
+        if (CropImageUrl !== url) return;
 
         AvatarCropModal.hidden = false;
 
@@ -978,7 +1885,7 @@ function OpenAvatarCrop(ImageFile) {
             return;
         }
 
-        CropImage = LoadingImage;
+        CropImage = loading;
         CropSize = 0;
         CropZoom = 1;
         CropRotation = 0;
@@ -986,23 +1893,23 @@ function OpenAvatarCrop(ImageFile) {
         CropOffsetY = 0;
 
         AvatarCropZoom.value = "1";
-        AvatarCropImage.style.width = `${CropImage.naturalWidth}px`;
-        AvatarCropImage.style.height = `${CropImage.naturalHeight}px`;
-        AvatarCropImage.src = ImageUrl;
+        AvatarCropImage.style.width = CropImage.naturalWidth + "px";
+        AvatarCropImage.style.height = CropImage.naturalHeight + "px";
+        AvatarCropImage.src = url;
         AvatarCropImage.hidden = false;
 
         RenderCropImage();
     };
 
-    LoadingImage.onerror = () => {
-        if (CropImageUrl !== ImageUrl) return;
+    loading.onerror = function () {
+        if (CropImageUrl !== url) return;
 
         CloseAvatarCrop();
         ProfileAvatarFile.value = "";
         SetProfileMessage("Unable To Read This Image.");
     };
 
-    LoadingImage.src = ImageUrl;
+    loading.src = url;
 }
 
 function CloseAvatarCrop() {
@@ -1022,50 +1929,30 @@ function CancelAvatarCrop() {
     CloseAvatarCrop();
 }
 
-function ResetProfileForm() {
-    ProfileUsername.value = CurrentProfile?.Username || "";
-    ProfileDisplayName.value = CurrentProfile?.DisplayName || "";
-
-    SelectedAvatarUrl = "";
-    ProfileAvatarFile.value = "";
-
-    CloseAvatarCrop();
-    SetAvatarPreview(CurrentAvatarUrl);
-}
-
 function HandleAvatarFileSelection() {
-    const File = ProfileAvatarFile.files?.[0];
+    var file = ProfileAvatarFile.files && ProfileAvatarFile.files[0];
 
     SetProfileMessage("");
 
-    if (!File) return;
+    if (!file) return;
 
-    const AllowedTypes = [
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-        "image/gif"
-    ];
+    var problem = "";
 
-    if (!AllowedTypes.includes(File.type)) {
+    if (["image/jpeg", "image/png", "image/webp", "image/gif"].indexOf(file.type) === -1) {
+        problem = "Please Select A JPG, PNG, WebP, Or GIF Image.";
+    } else if (file.size > MaximumAvatarSize) {
+        problem = "Your Image Cannot Exceed 5 MB.";
+    } else if (file.size === 0) {
+        problem = "This Image Is Empty.";
+    }
+
+    if (problem) {
         ProfileAvatarFile.value = "";
-        SetProfileMessage("Please Select A JPG, PNG, WebP, Or GIF Image.");
+        SetProfileMessage(problem);
         return;
     }
 
-    if (File.size > MaximumAvatarSize) {
-        ProfileAvatarFile.value = "";
-        SetProfileMessage("Your Image Cannot Exceed 5 MB.");
-        return;
-    }
-
-    if (File.size === 0) {
-        ProfileAvatarFile.value = "";
-        SetProfileMessage("This Image Is Empty.");
-        return;
-    }
-
-    OpenAvatarCrop(File);
+    OpenAvatarCrop(file);
 }
 
 function CreateCroppedAvatar() {
@@ -1073,27 +1960,27 @@ function CreateCroppedAvatar() {
         throw new Error("AvatarCropUnavailable");
     }
 
-    const Canvas = document.createElement("canvas");
-    const Context = Canvas.getContext("2d");
+    var canvas = document.createElement("canvas");
+    var context = canvas.getContext("2d");
 
-    if (!Context) {
+    if (!context) {
         throw new Error("AvatarCropUnavailable");
     }
 
-    Canvas.width = AvatarOutputSize;
-    Canvas.height = AvatarOutputSize;
+    canvas.width = AvatarOutputSize;
+    canvas.height = AvatarOutputSize;
 
-    Context.imageSmoothingQuality = "high";
-    Context.fillRect(0, 0, AvatarOutputSize, AvatarOutputSize);
+    context.imageSmoothingQuality = "high";
+    context.fillRect(0, 0, AvatarOutputSize, AvatarOutputSize);
 
-    Context.translate(AvatarOutputSize / 2, AvatarOutputSize / 2);
-    Context.scale(AvatarOutputSize / CropSize, AvatarOutputSize / CropSize);
-    Context.translate(CropOffsetX, CropOffsetY);
-    Context.rotate((CropRotation * Math.PI) / 180);
-    Context.scale(GetCropScale(), GetCropScale());
-    Context.drawImage(CropImage, -CropImage.naturalWidth / 2, -CropImage.naturalHeight / 2);
+    context.translate(AvatarOutputSize / 2, AvatarOutputSize / 2);
+    context.scale(AvatarOutputSize / CropSize, AvatarOutputSize / CropSize);
+    context.translate(CropOffsetX, CropOffsetY);
+    context.rotate((CropRotation * Math.PI) / 180);
+    context.scale(GetCropScale(), GetCropScale());
+    context.drawImage(CropImage, -CropImage.naturalWidth / 2, -CropImage.naturalHeight / 2);
 
-    return Canvas.toDataURL("image/jpeg", 0.85);
+    return canvas.toDataURL("image/jpeg", 0.85);
 }
 
 function SaveCroppedAvatar() {
@@ -1105,393 +1992,544 @@ function SaveCroppedAvatar() {
         SetAvatarPreview(SelectedAvatarUrl);
         ProfileAvatarFile.value = "";
         CloseAvatarCrop();
-    } catch (Error) {
+    } catch (error) {
         CancelAvatarCrop();
         SetProfileMessage("Unable To Process This Image. Please Try Again.");
     }
 }
 
-function UpdateChatStatus(Text) {
-    ChatStatus.textContent = Text;
-    ChatStatus.hidden = !Text;
+/* Accounts and profiles */
+
+function ShowView(view) {
+    SignInView.hidden = view !== "SignIn";
+    SignUpView.hidden = view !== "SignUp";
+    AuthenticatedView.hidden = view !== "Authenticated";
+
+    SignInMessage.textContent = "";
+    SignUpMessage.textContent = "";
+    SetProfileMessage("");
+
+    AuthContainer.scrollTop = 0;
 }
 
-function StartChat() {
-    StopChat();
+function SetProfileMessage(text, success) {
+    ProfileMessage.textContent = text;
+    ProfileMessage.classList.toggle("Success", !!success);
+}
 
-    UpdateChatStatus("Loading Messages...");
+function SetButtonState(button, disabled, text) {
+    button.disabled = disabled;
+    button.textContent = text;
+}
 
-    const MessagesQuery = query(
-        collection(Db, "Messages"),
-        orderBy("CreatedAt", "desc"),
-        limit(MessagePageSize)
-    );
+function GetAuthMessage(code) {
+    var messages = {
+        "auth/email-already-in-use": "This Email Address Is Already Registered.",
+        "auth/invalid-email": "Please Enter A Valid Email Address.",
+        "auth/invalid-credential": "The Email Or Password Is Incorrect.",
+        "auth/user-not-found": "No Account Was Found With This Email.",
+        "auth/wrong-password": "The Password Is Incorrect.",
+        "auth/weak-password": "Your Password Is Too Weak.",
+        "auth/too-many-requests": "Too Many Attempts. Please Try Again Later.",
+        "auth/network-request-failed": "Please Check Your Internet Connection.",
+        "auth/operation-not-allowed": "Email And Password Sign In Is Not Enabled.",
+        "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "The Firebase Configuration Is Invalid.",
+        "auth/app-not-authorized": "This Website Is Not Authorized To Use Firebase Authentication.",
+        "auth/requests-to-this-api-identitytoolkit-method-are-blocked": "Firebase Authentication Requests Are Currently Blocked.",
+        "auth/quota-exceeded": "The Authentication Request Limit Has Been Reached. Please Try Again Later."
+    };
 
-    ChatUnsubscribe = onSnapshot(
-        MessagesQuery,
-        (Snapshot) => {
-            const WasNearBottom =
-                MessageList.scrollHeight -
-                MessageList.scrollTop -
-                MessageList.clientHeight < 100;
+    return messages[code] || "Something Went Wrong. Please Try Again.";
+}
 
-            const Documents = Snapshot.docs;
+function GetUsernameErrorMessage(error) {
+    if (error.message === "UsernameTaken") return "That Username Is Already Taken.";
+    if (error.message === "UsernameReservationInvalid") return "Your Username Reservation Could Not Be Verified.";
+    if (error.message === "ProfileNotFound") return "Your Profile Could Not Be Found.";
+    return "Unable To Save Your Profile. Please Try Again.";
+}
 
-            if (!HasLoadedOlderMessages) {
-                OldestLoadedSnapshot = Documents[Documents.length - 1] || null;
-                HasMoreMessages = Documents.length === MessagePageSize;
-            }
+function ValidateProfile(username, displayName) {
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+        return "Usernames Must Be 3 To 20 Characters And Contain Only Lowercase Letters, Numbers, And Underscores.";
+    }
 
-            for (const Change of Snapshot.docChanges()) {
-                const MessageId = Change.doc.id;
+    if (displayName.length < 1 || displayName.length > 32) {
+        return "Display Names Must Be Between 1 And 32 Characters.";
+    }
 
-                if (
-                    Change.type === "added" ||
-                    Change.type === "modified"
-                ) {
-                    UpsertMessage(MessageId, Change.doc.data());
+    return null;
+}
+
+function MigrateUserProfile(user) {
+    var userRef = doc(Db, "Users", user.uid);
+    var profileRef = doc(Db, "Profiles", user.uid);
+
+    return runTransaction(Db, function (transaction) {
+        return Promise.all([transaction.get(userRef), transaction.get(profileRef)]).then(function (results) {
+            var userSnapshot = results[0];
+            var profileSnapshot = results[1];
+
+            if (!userSnapshot.exists()) throw new Error("ProfileNotFound");
+
+            var userData = userSnapshot.data();
+            var source = profileSnapshot.exists() ? profileSnapshot.data() : userData;
+            var username = source.Username && source.Username.toLowerCase();
+
+            if (!username) throw new Error("ProfileNotFound");
+
+            var usernameRef = doc(Db, "Usernames", username);
+
+            return transaction.get(usernameRef).then(function (usernameSnapshot) {
+                if (usernameSnapshot.exists() && usernameSnapshot.data().Uid !== user.uid) {
+                    throw new Error("UsernameReservationInvalid");
                 }
 
-                if (Change.type === "removed") {
-                    ConfirmMessageRemoval(MessageId);
+                if (!profileSnapshot.exists()) {
+                    if (!userData.DisplayName) throw new Error("ProfileNotFound");
+
+                    transaction.set(profileRef, {
+                        Username: username,
+                        DisplayName: userData.DisplayName,
+                        AvatarUrl: userData.AvatarUrl || "",
+                        CreatedAt: serverTimestamp(),
+                        UpdatedAt: serverTimestamp()
+                    });
                 }
-            }
 
-            if (!MessagesById.size) {
-                UpdateChatStatus("No Messages Yet. Start The Conversation.");
-            } else {
-                UpdateChatStatus("");
-            }
-
-            if (!InitialMessagesLoaded) {
-                InitialMessagesLoaded = true;
-                MessageList.scrollTop = MessageList.scrollHeight;
-            } else if (WasNearBottom) {
-                MessageList.scrollTop = MessageList.scrollHeight;
-            }
-        },
-        (Error) => {
-            UpdateChatStatus(`Unable To Load Messages: ${Error.code || Error.message}`);
-        }
-    );
-}
-
-function StopChat() {
-    ChatSession += 1;
-
-    if (ChatUnsubscribe) {
-        ChatUnsubscribe();
-        ChatUnsubscribe = null;
-    }
-
-    StopProfileListeners();
-
-    MessagesById.clear();
-    MessageElements.clear();
-
-    MessageList.replaceChildren(ChatStatus, MessageTemplate);
-
-    InitialMessagesLoaded = false;
-    OldestLoadedSnapshot = null;
-    HasMoreMessages = true;
-    HasLoadedOlderMessages = false;
-    IsLoadingOlderMessages = false;
-}
-
-async function LoadOlderMessages() {
-    if (
-        IsLoadingOlderMessages ||
-        !HasMoreMessages ||
-        !OldestLoadedSnapshot ||
-        !CurrentUser
-    ) {
-        return;
-    }
-
-    IsLoadingOlderMessages = true;
-
-    const Session = ChatSession;
-    const PreviousHeight = MessageList.scrollHeight;
-    const PreviousTop = MessageList.scrollTop;
-
-    try {
-        const OlderQuery = query(
-            collection(Db, "Messages"),
-            orderBy("CreatedAt", "desc"),
-            startAfter(OldestLoadedSnapshot),
-            limit(MessagePageSize)
-        );
-
-        const Snapshot = await getDocs(OlderQuery);
-
-        if (Session !== ChatSession) return;
-
-        if (!Snapshot.docs.length) {
-            HasMoreMessages = false;
-            return;
-        }
-
-        HasLoadedOlderMessages = true;
-        OldestLoadedSnapshot = Snapshot.docs[Snapshot.docs.length - 1];
-        HasMoreMessages = Snapshot.docs.length === MessagePageSize;
-
-        for (const Document of Snapshot.docs) {
-            UpsertMessage(Document.id, Document.data());
-        }
-
-        MessageList.scrollTop =
-            PreviousTop + (MessageList.scrollHeight - PreviousHeight);
-    } catch (Error) {
-        UpdateChatStatus(`Unable To Load Older Messages: ${Error.code || Error.message}`);
-    } finally {
-        if (Session === ChatSession) {
-            IsLoadingOlderMessages = false;
-        }
-    }
-}
-
-function SetReply(MessageId) {
-    const Message = MessagesById.get(MessageId);
-
-    if (!Message) return;
-
-    CurrentReplyTo = MessageId;
-    ReplyPreviewText.textContent = GetMessagePreview(Message);
-    ReplyPreview.hidden = false;
-    MessageInput.focus();
-}
-
-function ClearReply() {
-    CurrentReplyTo = null;
-    ReplyPreview.hidden = true;
-    ReplyPreviewText.textContent = "";
-}
-
-async function SendMessage(Event) {
-    Event.preventDefault();
-
-    if (!CurrentUser || IsSendingMessage) return;
-
-    const Content = MessageInput.value.trim();
-
-    if (!Content) return;
-
-    if (Content.length > 10000) {
-        UpdateChatStatus("Messages Cannot Exceed 10,000 Characters.");
-        return;
-    }
-
-    IsSendingMessage = true;
-    SetButtonState(SendMessageButton, true, "Sending...");
-
-    try {
-        await addDoc(collection(Db, "Messages"), {
-            Uid: CurrentUser.uid,
-            Content: Content,
-            Type: "Text",
-            Attachments: [],
-            CreatedAt: serverTimestamp(),
-            UpdatedAt: null,
-            ReplyTo: CurrentReplyTo
+                if (!usernameSnapshot.exists()) {
+                    transaction.set(usernameRef, {
+                        Uid: user.uid,
+                        Username: username,
+                        CreatedAt: serverTimestamp()
+                    });
+                }
+            });
         });
-
-        if (MessageInput.value.trim() === Content) {
-            MessageInput.value = "";
-            MessageInput.style.height = "40px";
-        }
-
-        ClearReply();
-        UpdateChatStatus("");
-    } catch (Error) {
-        UpdateChatStatus(
-            `Unable To Send Message: ${Error.code || Error.message}`
-        );
-    } finally {
-        IsSendingMessage = false;
-        SetButtonState(SendMessageButton, false, "Send");
-    }
+    });
 }
 
-async function EditMessage(MessageId) {
-    const Message = MessagesById.get(MessageId);
+function ResetProfileForm() {
+    ProfileUsername.value = (CurrentProfile && CurrentProfile.Username) || "";
+    ProfileDisplayName.value = (CurrentProfile && CurrentProfile.DisplayName) || "";
 
-    if (!Message || Message.Uid !== CurrentUser?.uid) {
-        return;
-    }
+    SelectedAvatarUrl = "";
+    ProfileAvatarFile.value = "";
 
-    const NewContent = window.prompt(
-        "Edit Your Message",
-        Message.Content || ""
-    );
-
-    if (NewContent === null) return;
-
-    const Content = NewContent.trim();
-
-    if (!Content) {
-        UpdateChatStatus("A Message Cannot Be Empty.");
-        return;
-    }
-
-    if (Content.length > 10000) {
-        UpdateChatStatus("Messages Cannot Exceed 10,000 Characters.");
-        return;
-    }
-
-    try {
-        await updateDoc(doc(Db, "Messages", MessageId), {
-            Content: Content,
-            UpdatedAt: serverTimestamp()
-        });
-    } catch (Error) {
-        UpdateChatStatus(`Unable To Edit Message: ${Error.code || Error.message}`);
-    }
+    CloseAvatarCrop();
+    SetAvatarPreview(CurrentAvatarUrl);
 }
 
-async function DeleteMessage(MessageId) {
-    const Message = MessagesById.get(MessageId);
-
-    if (!Message || Message.Uid !== CurrentUser?.uid) {
-        return;
-    }
-
-    if (!window.confirm("Permanently Delete This Message?")) {
-        return;
-    }
-
-    try {
-        await deleteDoc(doc(Db, "Messages", MessageId));
-
-        RemoveMessage(MessageId);
-        UpdateChatStatus("");
-    } catch (Error) {
-        UpdateChatStatus(`Unable To Delete Message: ${Error.code || Error.message}`);
-    }
-}
-
-function SetChatAvailable(Available) {
-    ProfileSettingsButton.disabled = !Available;
-    MessageInput.disabled = !Available;
-    SendMessageButton.disabled = !Available;
-}
-
-async function LoadAuthenticatedUser(User) {
-    if (PresenceUserId && PresenceUserId !== User.uid) {
-        StopPresence();
-    }
-
-    CurrentUser = User;
-
-    try {
-        await MigrateUserProfile(User);
-
-        const UserRef = doc(Db, "Users", User.uid);
-        const ProfileRef = doc(Db, "Profiles", User.uid);
-
-        const [UserSnapshot, ProfileSnapshot] = await Promise.all([
-            getDoc(UserRef),
-            getDoc(ProfileRef)
-        ]);
-
-        if (Auth.currentUser?.uid !== User.uid) return;
-
-        if (!UserSnapshot.exists() || !ProfileSnapshot.exists()) {
-            throw new Error("ProfileNotFound");
-        }
-
-        const ProfileData = ProfileSnapshot.data();
-
-        CurrentProfile = ProfileData;
-        CurrentAvatarUrl = ProfileData.AvatarUrl || "";
-        ResetProfileForm();
-
-        AuthenticatedMessage.textContent = `Signed In As @${ProfileData.Username}`;
-
-        AuthContainer.hidden = true;
-        ChatContainer.hidden = false;
-        SetChatAvailable(true);
-
-        StartChat();
-
-        ProfileCache.set(User.uid, {
-            ...ProfileData,
-            Uid: User.uid
-        });
-
-        StartPresence(User);
-    } catch (Failure) {
-        if (Auth.currentUser?.uid !== User.uid) return;
-
-        StopPresence();
-        StopChat();
-
-        AuthContainer.hidden = true;
-        ChatContainer.hidden = false;
-        SetChatAvailable(false);
-
-        UpdateChatStatus(
-            Failure.message === "ProfileNotFound"
-                ? "Your Profile Could Not Be Found."
-                : "Unable To Load Your Account. Please Refresh The Page Or Sign Out."
-        );
-    }
-}
-
-ShowSignUp.addEventListener("click", () => {
-    ShowView("SignUp");
-});
-
-ShowSignIn.addEventListener("click", () => {
-    ShowView("SignIn");
-});
-
-ProfileSettingsButton.addEventListener("click", () => {
+function OpenSettings() {
+    CloseMenu();
+    CloseLightbox();
     ResetProfileForm();
     ShowView("Authenticated");
     AuthContainer.hidden = false;
-});
+}
 
-CloseProfileSettings.addEventListener("click", () => {
+function CloseSettings() {
     ResetProfileForm();
     AuthContainer.hidden = true;
     ChatContainer.hidden = false;
+    if (Stuck) ScrollToBottom();
+}
+
+function LoadAuthenticatedUser(user) {
+    if (PresenceUserId && PresenceUserId !== user.uid) StopPresence();
+
+    CurrentUser = user;
+
+    function isStale() {
+        return !Auth.currentUser || Auth.currentUser.uid !== user.uid;
+    }
+
+    return MigrateUserProfile(user)
+        .then(function () {
+            return Promise.all([
+                getDoc(doc(Db, "Users", user.uid)),
+                getDoc(doc(Db, "Profiles", user.uid))
+            ]);
+        })
+        .then(function (results) {
+            if (isStale()) return;
+
+            if (!results[0].exists() || !results[1].exists()) {
+                throw new Error("ProfileNotFound");
+            }
+
+            var profile = results[1].data();
+
+            CurrentProfile = profile;
+            CurrentAvatarUrl = profile.AvatarUrl || "";
+            ResetProfileForm();
+
+            AuthenticatedMessage.textContent = "Signed In As @" + profile.Username;
+
+            AuthContainer.hidden = true;
+            ChatContainer.hidden = false;
+            SetChatAvailable(true);
+
+            StartChat();
+
+            ProfileCache.set(user.uid, Object.assign({}, profile, { Uid: user.uid }));
+
+            StartPresence(user);
+        })
+        .catch(function (failure) {
+            if (isStale()) return;
+
+            StopPresence();
+            StopChat();
+
+            AuthContainer.hidden = true;
+            ChatContainer.hidden = false;
+            SetChatAvailable(false);
+
+            LoadError = failure.message === "ProfileNotFound"
+                ? "Your Profile Could Not Be Found."
+                : "Unable To Load Your Account. Please Refresh The Page Or Sign Out.";
+            UpdateStatus();
+        });
+}
+
+function SignUp(e) {
+    e.preventDefault();
+
+    var username = document.getElementById("SignUpUsername").value.trim().toLowerCase();
+    var displayName = document.getElementById("SignUpDisplayName").value.trim();
+    var email = document.getElementById("SignUpEmail").value.trim();
+    var password = document.getElementById("SignUpPassword").value;
+    var confirmation = document.getElementById("ConfirmPassword").value;
+
+    var problem = "";
+
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+        problem = "Usernames Must Be 3 To 20 Characters And Contain Only Lowercase Letters, Numbers, And Underscores.";
+    } else if (displayName.length < 1 || displayName.length > 32) {
+        problem = "Please Enter A Display Name Between 1 And 32 Characters.";
+    } else if (password.length < 8) {
+        problem = "Your Password Must Contain At Least 8 Characters.";
+    } else if (password !== confirmation) {
+        problem = "Your Passwords Do Not Match.";
+    }
+
+    SignUpMessage.textContent = problem;
+    if (problem) return;
+
+    SignUpInProgress = true;
+    SetButtonState(SignUpButton, true, "Creating Account...");
+
+    var credential = null;
+    var created = false;
+
+    function showFailure(error) {
+        SignUpMessage.textContent = error.message === "UsernameTaken"
+            ? "That Username Is Already Taken."
+            : GetAuthMessage(error.code);
+    }
+
+    createUserWithEmailAndPassword(Auth, email, password)
+        .then(function (result) {
+            credential = result;
+
+            var user = result.user;
+            var usernameRef = doc(Db, "Usernames", username);
+
+            return runTransaction(Db, function (transaction) {
+                return transaction.get(usernameRef).then(function (snapshot) {
+                    if (snapshot.exists()) throw new Error("UsernameTaken");
+
+                    transaction.set(doc(Db, "Users", user.uid), {
+                        Email: user.email,
+                        CreatedAt: serverTimestamp()
+                    });
+
+                    transaction.set(doc(Db, "Profiles", user.uid), {
+                        Username: username,
+                        DisplayName: displayName,
+                        AvatarUrl: "",
+                        CreatedAt: serverTimestamp(),
+                        UpdatedAt: serverTimestamp()
+                    });
+
+                    transaction.set(usernameRef, {
+                        Uid: user.uid,
+                        Username: username,
+                        CreatedAt: serverTimestamp()
+                    });
+                });
+            });
+        })
+        .then(function () {
+            created = true;
+            return LoadAuthenticatedUser(credential.user).then(function () { SignUpForm.reset(); });
+        })
+        .catch(function (error) {
+            if (!credential || created) {
+                showFailure(error);
+                return;
+            }
+
+            return deleteUser(credential.user).then(
+                function () { showFailure(error); },
+                function () {
+                    SignUpMessage.textContent = "Account Cleanup Could Not Be Completed. Please Contact Support.";
+                }
+            );
+        })
+        .finally(function () {
+            SignUpInProgress = false;
+            SetButtonState(SignUpButton, false, "Create Account");
+        });
+}
+
+function SignIn(e) {
+    e.preventDefault();
+
+    var email = document.getElementById("SignInEmail").value.trim();
+    var password = document.getElementById("SignInPassword").value;
+
+    SignInMessage.textContent = "";
+    SetButtonState(SignInButton, true, "Signing In...");
+
+    signInWithEmailAndPassword(Auth, email, password)
+        .then(function () { SignInForm.reset(); })
+        .catch(function (error) {
+            var incorrect = ["auth/user-not-found", "auth/wrong-password", "auth/invalid-credential"];
+
+            SignInMessage.textContent = incorrect.indexOf(error.code) !== -1
+                ? "The Email Or Password Is Incorrect."
+                : GetAuthMessage(error.code);
+        })
+        .finally(function () {
+            SetButtonState(SignInButton, false, "Sign In");
+        });
+}
+
+function SaveProfile(e) {
+    e.preventDefault();
+
+    if (!CurrentUser) {
+        SetProfileMessage("Please Sign In Again.");
+        return;
+    }
+
+    var user = CurrentUser;
+    var username = ProfileUsername.value.trim().toLowerCase();
+    var displayName = ProfileDisplayName.value.trim();
+    var avatarUrl = SelectedAvatarUrl || CurrentAvatarUrl;
+    var problem = ValidateProfile(username, displayName);
+
+    SetProfileMessage(problem || "");
+    if (problem) return;
+
+    SetButtonState(SaveProfileButton, true, "Saving Changes...");
+
+    var profileRef = doc(Db, "Profiles", user.uid);
+
+    runTransaction(Db, function (transaction) {
+        return transaction.get(profileRef).then(function (profileSnapshot) {
+            if (!profileSnapshot.exists()) throw new Error("ProfileNotFound");
+
+            var previous = profileSnapshot.data().Username.toLowerCase();
+            var renamed = username !== previous;
+            var previousRef = doc(Db, "Usernames", previous);
+            var nextRef = doc(Db, "Usernames", username);
+
+            return Promise.all([
+                transaction.get(previousRef),
+                renamed ? transaction.get(nextRef) : null
+            ]).then(function (results) {
+                if (!results[0].exists() || results[0].data().Uid !== user.uid) {
+                    throw new Error("UsernameReservationInvalid");
+                }
+
+                if (renamed) {
+                    if (results[1].exists()) throw new Error("UsernameTaken");
+
+                    transaction.delete(previousRef);
+                    transaction.set(nextRef, {
+                        Uid: user.uid,
+                        Username: username,
+                        CreatedAt: serverTimestamp()
+                    });
+                }
+
+                transaction.update(profileRef, {
+                    Username: username,
+                    DisplayName: displayName,
+                    AvatarUrl: avatarUrl,
+                    UpdatedAt: serverTimestamp()
+                });
+            });
+        });
+    })
+        .then(function () {
+            if (!CurrentUser || CurrentUser.uid !== user.uid) return;
+
+            var profile = Object.assign({}, ProfileCache.get(user.uid), {
+                Username: username,
+                DisplayName: displayName,
+                AvatarUrl: avatarUrl,
+                Uid: user.uid
+            });
+
+            CurrentAvatarUrl = avatarUrl;
+            SelectedAvatarUrl = "";
+            ProfileAvatarFile.value = "";
+
+            SetAvatarPreview(CurrentAvatarUrl);
+
+            CurrentProfile = profile;
+            ProfileCache.set(user.uid, profile);
+            UpdateMessageProfiles(user.uid);
+
+            AuthenticatedMessage.textContent = "Signed In As @" + username;
+            SetProfileMessage("Your Profile Has Been Updated.", true);
+        })
+        .catch(function (error) {
+            SetProfileMessage(GetUsernameErrorMessage(error));
+        })
+        .finally(function () {
+            SetButtonState(SaveProfileButton, false, "Save Changes");
+        });
+}
+
+function SignOutUser() {
+    SetButtonState(ChatSignOutButton, true, "Signing Out...");
+    StopPresence();
+
+    signOut(Auth)
+        .catch(function (error) {
+            ShowNotice("Unable To Sign Out: " + GetErrorCode(error));
+            if (CurrentUser && !Input.disabled) StartPresence(CurrentUser);
+        })
+        .finally(function () {
+            SetButtonState(ChatSignOutButton, false, "Sign Out");
+        });
+}
+
+function HandleSignedOut() {
+    StopPresence();
+
+    CurrentUser = null;
+    CurrentProfile = null;
+    CurrentAvatarUrl = "";
+    ResetProfileForm();
+    StopChat();
+
+    ChatContainer.hidden = true;
+
+    ShowView("SignIn");
+    AuthContainer.hidden = false;
+}
+
+/* Events */
+
+Input.addEventListener("input", ResizeInput);
+
+Input.addEventListener("keydown", function (e) {
+    if (e.isComposing) return;
+
+    if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        Send();
+    } else if (e.key === "Enter" && ContinueQuote()) {
+        e.preventDefault();
+    }
 });
+
+document.getElementById("Cancel").addEventListener("click", function () {
+    CancelBar();
+    FocusInput();
+});
+
+Page.addEventListener("keydown", function (e) {
+    if ((e.key !== "Enter" && e.key !== " ") || !e.target.classList.contains("Item")) return;
+    e.preventDefault();
+    var rect = e.target.getBoundingClientRect();
+    OpenMenu(e.target, rect.left + 56, rect.top + 24);
+    if (!Menu.hidden) Menu.querySelector("button").focus({ preventScroll: true });
+});
+
+document.addEventListener("pointerdown", function (e) {
+    if (!Menu.contains(e.target)) CloseMenu();
+});
+
+document.addEventListener("wheel", function () { PendingJump = null; }, { passive: true });
+
+window.addEventListener("scroll", function () {
+    if (ChatContainer.hidden) return;
+    Stuck = IsAtBottom();
+    CloseMenu();
+    if (window.scrollY < 200) LoadOlderMessages();
+});
+
+window.addEventListener("resize", function () {
+    CloseMenu();
+    ResizeInput();
+    if (Stuck && !ChatContainer.hidden) ScrollToBottom();
+    if (!AvatarCropModal.hidden) RenderCropImage();
+});
+
+window.addEventListener("blur", CloseMenu);
+
+Lightbox.addEventListener("click", CloseLightbox);
+Lightbox.addEventListener("wheel", function (e) { e.preventDefault(); }, { passive: false });
+
+document.addEventListener("click", function (e) {
+    var media = e.target.closest(".Photo, .Gif");
+    if (media) OpenLightbox(media);
+});
+
+document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || e.isComposing) return;
+
+    if (!AvatarCropModal.hidden) CancelAvatarCrop();
+    else if (!AuthContainer.hidden) {
+        if (!AuthenticatedView.hidden) CloseSettings();
+    } else if (!Lightbox.hidden) CloseLightbox();
+    else if (!Menu.hidden) {
+        var item = Menu.contains(document.activeElement) ? MenuItem : null;
+        CloseMenu();
+        if (item) item.focus({ preventScroll: true });
+    } else if (Editing || ReplyingTo !== null) CancelBar();
+});
+
+document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) RefreshTimes();
+});
+
+setInterval(RefreshTimes, 60000);
+
+ShowSignUp.addEventListener("click", function () { ShowView("SignUp"); });
+ShowSignIn.addEventListener("click", function () { ShowView("SignIn"); });
+
+ProfileSettingsButton.addEventListener("click", OpenSettings);
+CloseProfileSettings.addEventListener("click", CloseSettings);
+ChatSignOutButton.addEventListener("click", SignOutUser);
+
+SignUpForm.addEventListener("submit", SignUp);
+SignInForm.addEventListener("submit", SignIn);
+ProfileForm.addEventListener("submit", SaveProfile);
 
 ProfileAvatarFile.addEventListener("change", HandleAvatarFileSelection);
 
-let CropBackdropPressed = false;
-
-AvatarCropZoom.addEventListener("input", () => SetCropZoom(Number(AvatarCropZoom.value)));
-AvatarCropZoomOut.addEventListener("click", () => SetCropZoom(CropZoom / 1.2));
-AvatarCropZoomIn.addEventListener("click", () => SetCropZoom(CropZoom * 1.2));
+AvatarCropZoom.addEventListener("input", function () { SetCropZoom(Number(AvatarCropZoom.value)); });
+AvatarCropZoomOut.addEventListener("click", function () { SetCropZoom(CropZoom / 1.2); });
+AvatarCropZoomIn.addEventListener("click", function () { SetCropZoom(CropZoom * 1.2); });
 AvatarCropRotate.addEventListener("click", RotateCrop);
-
 AvatarCropSave.addEventListener("click", SaveCroppedAvatar);
-
 AvatarCropCancel.addEventListener("click", CancelAvatarCrop);
-
 AvatarCropClose.addEventListener("click", CancelAvatarCrop);
 
-window.addEventListener("resize", () => {
-    if (!AvatarCropModal.hidden) {
-        RenderCropImage();
-    }
+AvatarCropModal.addEventListener("pointerdown", function (e) {
+    CropBackdropPressed = e.target === AvatarCropModal;
 });
 
-document.addEventListener("keydown", (Event) => {
-    if (Event.key === "Escape" && !AvatarCropModal.hidden) {
-        CancelAvatarCrop();
-    }
-});
-
-AvatarCropModal.addEventListener("pointerdown", (Event) => {
-    CropBackdropPressed = Event.target === AvatarCropModal;
-});
-
-AvatarCropModal.addEventListener("click", (Event) => {
-    if (CropBackdropPressed && Event.target === AvatarCropModal) {
-        CancelAvatarCrop();
-    }
+AvatarCropModal.addEventListener("click", function (e) {
+    if (CropBackdropPressed && e.target === AvatarCropModal) CancelAvatarCrop();
 });
 
 AvatarCropViewport.addEventListener("pointerdown", HandleCropPointerDown);
@@ -1502,332 +2540,9 @@ AvatarCropViewport.addEventListener("lostpointercapture", HandleCropPointerEnd);
 AvatarCropViewport.addEventListener("wheel", HandleCropWheel, { passive: false });
 AvatarCropViewport.addEventListener("keydown", HandleCropKey);
 
-SignUpForm.addEventListener("submit", async (Event) => {
-    Event.preventDefault();
-
-    const Username = document.getElementById("SignUpUsername").value.trim().toLowerCase();
-    const DisplayName = document.getElementById("SignUpDisplayName").value.trim();
-    const Email = document.getElementById("SignUpEmail").value.trim();
-    const Password = document.getElementById("SignUpPassword").value;
-    const ConfirmPassword = document.getElementById("ConfirmPassword").value;
-
-    SignUpMessage.textContent = "";
-
-    if (!/^[a-z0-9_]{3,20}$/.test(Username)) {
-        SignUpMessage.textContent = "Usernames Must Be 3 To 20 Characters And Contain Only Lowercase Letters, Numbers, And Underscores.";
-        return;
-    }
-
-    if (DisplayName.length < 1 || DisplayName.length > 32) {
-        SignUpMessage.textContent = "Please Enter A Display Name Between 1 And 32 Characters.";
-        return;
-    }
-
-    if (Password.length < 8) {
-        SignUpMessage.textContent = "Your Password Must Contain At Least 8 Characters.";
-        return;
-    }
-
-    if (Password !== ConfirmPassword) {
-        SignUpMessage.textContent = "Your Passwords Do Not Match.";
-        return;
-    }
-
-    SignUpInProgress = true;
-    SetButtonState(SignUpButton, true, "Creating Account...");
-
-    let UserCredential = null;
-    let ProfileCreated = false;
-
-    try {
-        UserCredential = await createUserWithEmailAndPassword(Auth, Email, Password);
-
-        const User = UserCredential.user;
-
-        const UserRef = doc(Db, "Users", User.uid);
-        const ProfileRef = doc(Db, "Profiles", User.uid);
-        const UsernameRef = doc(Db, "Usernames", Username);
-
-        await runTransaction(Db, async (Transaction) => {
-            const UsernameSnapshot = await Transaction.get(UsernameRef);
-
-            if (UsernameSnapshot.exists()) {
-                throw new Error("UsernameTaken");
-            }
-
-            Transaction.set(UserRef, {
-                Email: User.email,
-                CreatedAt: serverTimestamp()
-            });
-
-            Transaction.set(ProfileRef, {
-                Username: Username,
-                DisplayName: DisplayName,
-                AvatarUrl: "",
-                CreatedAt: serverTimestamp(),
-                UpdatedAt: serverTimestamp()
-            });
-
-            Transaction.set(UsernameRef, {
-                Uid: User.uid,
-                Username: Username,
-                CreatedAt: serverTimestamp()
-            });
-        });
-
-        ProfileCreated = true;
-
-        await LoadAuthenticatedUser(User);
-
-        SignUpForm.reset();
-    } catch (Error) {
-        if (UserCredential && !ProfileCreated) {
-            try {
-                await deleteUser(UserCredential.user);
-            } catch (DeleteError) {
-                SignUpMessage.textContent = "Account Cleanup Could Not Be Completed. Please Contact Support.";
-                return;
-            }
-        }
-
-        if (Error.message === "UsernameTaken") {
-            SignUpMessage.textContent = "That Username Is Already Taken.";
-        } else {
-            SignUpMessage.textContent = GetAuthMessage(Error.code);
-        }
-    } finally {
-        SignUpInProgress = false;
-        SetButtonState(SignUpButton, false, "Create Account");
-    }
-});
-
-SignInForm.addEventListener("submit", async (Event) => {
-    Event.preventDefault();
-
-    const Email = document.getElementById("SignInEmail").value.trim();
-    const Password = document.getElementById("SignInPassword").value;
-
-    SignInMessage.textContent = "";
-
-    SetButtonState(SignInButton, true, "Signing In...");
-
-    try {
-        await signInWithEmailAndPassword(Auth, Email, Password);
-        SignInForm.reset();
-    } catch (Error) {
-        if (
-            Error.code === "auth/user-not-found" ||
-            Error.code === "auth/wrong-password" ||
-            Error.code === "auth/invalid-credential"
-        ) {
-            SignInMessage.textContent = "The Email Or Password Is Incorrect.";
-        } else {
-            SignInMessage.textContent = GetAuthMessage(Error.code);
-        }
-    } finally {
-        SetButtonState(SignInButton, false, "Sign In");
-    }
-});
-
-ProfileForm.addEventListener("submit", async (Event) => {
-    Event.preventDefault();
-
-    if (!CurrentUser) {
-        SetProfileMessage("Please Sign In Again.");
-        return;
-    }
-
-    const Username = ProfileUsername.value.trim().toLowerCase();
-    const DisplayName = ProfileDisplayName.value.trim();
-
-    SetProfileMessage("");
-
-    const ValidationMessage = ValidateProfile(Username, DisplayName);
-
-    if (ValidationMessage) {
-        SetProfileMessage(ValidationMessage);
-        return;
-    }
-
-    SetButtonState(SaveProfileButton, true, "Saving Changes...");
-
-    try {
-        const User = CurrentUser;
-        const ProfileRef = doc(Db, "Profiles", User.uid);
-
-        const UpdatedAvatarUrl = SelectedAvatarUrl || CurrentAvatarUrl;
-
-        await runTransaction(Db, async (Transaction) => {
-            const ProfileSnapshot = await Transaction.get(ProfileRef);
-
-            if (!ProfileSnapshot.exists()) {
-                throw new Error("ProfileNotFound");
-            }
-
-            const PreviousUsername = ProfileSnapshot.data().Username.toLowerCase();
-
-            const PreviousUsernameRef = doc(Db, "Usernames", PreviousUsername);
-            const NewUsernameRef = doc(Db, "Usernames", Username);
-
-            const PreviousUsernameSnapshot = await Transaction.get(PreviousUsernameRef);
-
-            let NewUsernameSnapshot = PreviousUsernameSnapshot;
-
-            if (Username !== PreviousUsername) {
-                NewUsernameSnapshot = await Transaction.get(NewUsernameRef);
-            }
-
-            if (
-                !PreviousUsernameSnapshot.exists() ||
-                PreviousUsernameSnapshot.data().Uid !== User.uid
-            ) {
-                throw new Error("UsernameReservationInvalid");
-            }
-
-            if (
-                Username !== PreviousUsername &&
-                NewUsernameSnapshot.exists()
-            ) {
-                throw new Error("UsernameTaken");
-            }
-
-            if (Username !== PreviousUsername) {
-                Transaction.delete(PreviousUsernameRef);
-
-                Transaction.set(NewUsernameRef, {
-                    Uid: User.uid,
-                    Username: Username,
-                    CreatedAt: serverTimestamp()
-                });
-            }
-
-            Transaction.update(ProfileRef, {
-                Username: Username,
-                DisplayName: DisplayName,
-                AvatarUrl: UpdatedAvatarUrl,
-                UpdatedAt: serverTimestamp()
-            });
-        });
-
-        const ExistingProfile = ProfileCache.get(User.uid) || {};
-
-        const UpdatedProfile = {
-            ...ExistingProfile,
-            Username: Username,
-            DisplayName: DisplayName,
-            AvatarUrl: UpdatedAvatarUrl,
-            Uid: User.uid
-        };
-
-        CurrentAvatarUrl = UpdatedAvatarUrl;
-        SelectedAvatarUrl = "";
-        ProfileAvatarFile.value = "";
-
-        SetAvatarPreview(CurrentAvatarUrl);
-
-        CurrentProfile = UpdatedProfile;
-        ProfileCache.set(User.uid, UpdatedProfile);
-        UpdateMessageProfiles(User.uid);
-
-        AuthenticatedMessage.textContent = `Signed In As @${Username}`;
-        SetProfileMessage("Your Profile Has Been Updated.", true);
-    } catch (Error) {
-        SetProfileMessage(GetUsernameErrorMessage(Error));
-    } finally {
-        SetButtonState(SaveProfileButton, false, "Save Changes");
-    }
-});
-
-async function SignOutUser() {
-    SetButtonState(ChatSignOutButton, true, "Signing Out...");
-
-    try {
-        StopPresence();
-        await signOut(Auth);
-    } catch (Error) {
-        UpdateChatStatus(`Unable To Sign Out: ${Error.code || Error.message}`);
-
-        if (CurrentUser && !MessageInput.disabled) {
-            StartPresence(CurrentUser);
-        }
-    } finally {
-        SetButtonState(ChatSignOutButton, false, "Sign Out");
-    }
-}
-
-ChatSignOutButton.addEventListener("click", SignOutUser);
-
-ChatComposer.addEventListener("submit", SendMessage);
-
-MessageInput.addEventListener("input", () => {
-    MessageInput.style.height = "40px";
-    MessageInput.style.height = `${Math.min(MessageInput.scrollHeight, 160)}px`;
-});
-
-MessageInput.addEventListener("keydown", (Event) => {
-    if (Event.key === "Enter" && !Event.shiftKey && !Event.isComposing) {
-        Event.preventDefault();
-        ChatComposer.requestSubmit();
-    }
-});
-
-CancelReplyButton.addEventListener("click", ClearReply);
-
-MessageList.addEventListener("scroll", () => {
-    if (MessageList.scrollTop < 100) {
-        LoadOlderMessages();
-    }
-});
-
-MessageList.addEventListener("click", (Event) => {
-    const Button = Event.target.closest("button[data-action]");
-
-    if (!Button) return;
-
-    const MessageElement = Button.closest(".MessageItem");
-
-    if (!MessageElement) return;
-
-    const MessageId = MessageElement.dataset.messageId;
-    const Action = Button.dataset.action;
-
-    if (Action === "reply") {
-        SetReply(MessageId);
-    }
-
-    if (Action === "edit") {
-        EditMessage(MessageId);
-    }
-
-    if (Action === "delete") {
-        DeleteMessage(MessageId);
-    }
-});
-
-onAuthStateChanged(Auth, async (User) => {
-    if (SignUpInProgress) {
-        return;
-    }
-
-    if (User) {
-        await LoadAuthenticatedUser(User);
-    } else {
-        StopPresence();
-        StopChat();
-
-        CurrentUser = null;
-        CurrentProfile = null;
-        CurrentAvatarUrl = "";
-        ResetProfileForm();
-
-        MessageInput.value = "";
-        MessageInput.style.height = "40px";
-
-        ClearReply();
-
-        ChatContainer.hidden = true;
-
-        ShowView("SignIn");
-        AuthContainer.hidden = false;
-    }
+onAuthStateChanged(Auth, function (user) {
+    if (SignUpInProgress) return;
+
+    if (user) LoadAuthenticatedUser(user);
+    else HandleSignedOut();
 });
