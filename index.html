@@ -208,6 +208,26 @@
                         </div>
 
                         <form id="ProfileForm" class="AuthForm">
+                            <div class="ProfileAvatarSection">
+                                <img
+                                    id="ProfileAvatarPreview"
+                                    class="ProfileAvatarPreview"
+                                    alt="Profile Avatar"
+                                    hidden
+                                >
+
+                                <div class="ProfileAvatarControls">
+                                    <label for="ProfileAvatarFile">Profile Picture</label>
+                                    <input
+                                        id="ProfileAvatarFile"
+                                        class="ProfileAvatarFile"
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp,image/gif"
+                                    >
+                                    <p class="ProfileAvatarHint">JPG, PNG, WebP, Or GIF. Maximum Size: 5 MB.</p>
+                                </div>
+                            </div>
+
                             <label for="ProfileUsername">Username</label>
                             <input
                                 id="ProfileUsername"
@@ -233,6 +253,40 @@
                     </div>
 
                     <button id="SignOutButton" type="button">Sign Out</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="AvatarCropModal" class="AvatarCropModal" role="dialog" aria-modal="true" aria-labelledby="AvatarCropTitle" hidden>
+            <div class="AvatarCropContent">
+                <div class="AvatarCropHeader">
+                    <div>
+                        <h2 id="AvatarCropTitle">Adjust Profile Picture</h2>
+                        <p>Drag To Reposition Your Image.</p>
+                    </div>
+
+                    <button class="AvatarCropClose" type="button" aria-label="Close Crop Editor">×</button>
+                </div>
+
+                <div class="AvatarCropViewport">
+                    <img class="AvatarCropImage" alt="Image Being Cropped" draggable="false">
+                </div>
+
+                <div class="AvatarCropZoomControl">
+                    <label for="AvatarCropZoom">Zoom</label>
+                    <input
+                        id="AvatarCropZoom"
+                        type="range"
+                        min="1"
+                        max="3"
+                        step="0.01"
+                        value="1"
+                    >
+                </div>
+
+                <div class="AvatarCropActions">
+                    <button class="AvatarCropCancel" type="button">Cancel</button>
+                    <button class="AvatarCropSave" type="button">Use Image</button>
                 </div>
             </div>
         </section>

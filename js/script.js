@@ -80,7 +80,20 @@ const ShowSignIn = document.getElementById("ShowSignIn");
 const ProfileUsername = document.getElementById("ProfileUsername");
 const ProfileDisplayName = document.getElementById("ProfileDisplayName");
 
+const ProfileAvatarFile = document.getElementById("ProfileAvatarFile");
+const ProfileAvatarPreview = document.getElementById("ProfileAvatarPreview");
+
+const AvatarCropModal = document.getElementById("AvatarCropModal");
+const AvatarCropViewport = document.querySelector(".AvatarCropViewport");
+const AvatarCropImage = document.querySelector(".AvatarCropImage");
+const AvatarCropZoom = document.getElementById("AvatarCropZoom");
+const AvatarCropClose = document.querySelector(".AvatarCropClose");
+const AvatarCropCancel = document.querySelector(".AvatarCropCancel");
+const AvatarCropSave = document.querySelector(".AvatarCropSave");
+
 const MessagePageSize = 30;
+const MaximumAvatarSize = 5 * 1024 * 1024;
+const AvatarUploadEndpoint = "https://aurora-media.4dapple.workers.dev/upload";
 
 let SignUpInProgress = false;
 let CurrentUser = null;
@@ -99,6 +112,24 @@ let PresenceLastActiveWriteAt = 0;
 let PresenceLastPointerMoveAt = 0;
 let CurrentPresenceStatus = null;
 let PresenceActivityListenersAttached = false;
+
+let CurrentAvatarUrl = "";
+let SelectedAvatarFile = null;
+let CropImage = null;
+let CropImageUrl = null;
+let CropPreviewUrl = null;
+let CropImageScale = 1;
+let CropImageX = 0;
+let CropImageY = 0;
+let CropImageWidth = 0;
+let CropImageHeight = 0;
+let CropViewportWidth = 0;
+let CropViewportHeight = 0;
+let IsDraggingCrop = false;
+let CropDragStartX = 0;
+let CropDragStartY = 0;
+let CropDragImageX = 0;
+let CropDragImageY = 0;
 
 const MessagesById = new Map();
 const MessageElements = new Map();
@@ -157,6 +188,10 @@ function GetUsernameErrorMessage(Error) {
 
     if (Error.message === "ProfileNotFound") {
         return "Your Profile Could Not Be Found.";
+    }
+
+    if (Error.message === "AvatarUploadFailed") {
+        return "Your Profile Picture Could Not Be Uploaded. Please Try Again.";
     }
 
     return "Unable To Save Your Profile. Please Try Again.";
@@ -751,6 +786,286 @@ function StopPresence() {
     }
 }
 
+function SetAvatarPreview(Url) {
+    if (Url) {
+        ProfileAvatarPreview.src = Url;
+        ProfileAvatarPreview.hidden = false;
+    } else {
+        ProfileAvatarPreview.hidden = true;
+        ProfileAvatarPreview.removeAttribute("src");
+    }
+}
+
+function RevokeCropImageUrl() {
+    if (CropImageUrl) {
+        URL.revokeObjectURL(CropImageUrl);
+        CropImageUrl = null;
+    }
+}
+
+function RevokeCropPreviewUrl() {
+    if (CropPreviewUrl) {
+        URL.revokeObjectURL(CropPreviewUrl);
+        CropPreviewUrl = null;
+    }
+}
+
+function ClampCropPosition() {
+    CropImageX = Math.min(
+        0,
+        Math.max(CropViewportWidth - CropImageWidth, CropImageX)
+    );
+
+    CropImageY = Math.min(
+        0,
+        Math.max(CropViewportHeight - CropImageHeight, CropImageY)
+    );
+}
+
+function RenderCropImage() {
+    if (!CropImage) return;
+
+    const Zoom = Number(AvatarCropZoom.value);
+    const BaseScale = Math.max(
+        CropViewportWidth / CropImage.naturalWidth,
+        CropViewportHeight / CropImage.naturalHeight
+    );
+
+    CropImageScale = BaseScale * Zoom;
+
+    CropImageWidth = CropImage.naturalWidth * CropImageScale;
+    CropImageHeight = CropImage.naturalHeight * CropImageScale;
+
+    ClampCropPosition();
+
+    AvatarCropImage.style.width = `${CropImageWidth}px`;
+    AvatarCropImage.style.height = `${CropImageHeight}px`;
+    AvatarCropImage.style.left = `${CropImageX}px`;
+    AvatarCropImage.style.top = `${CropImageY}px`;
+}
+
+function OpenAvatarCrop(ImageFile) {
+    RevokeCropImageUrl();
+
+    CropImageUrl = URL.createObjectURL(ImageFile);
+    CropImage = new Image();
+
+    CropImage.onload = () => {
+        CropViewportWidth = AvatarCropViewport.clientWidth;
+        CropViewportHeight = AvatarCropViewport.clientHeight;
+
+        if (!CropViewportWidth || !CropViewportHeight) {
+            CloseAvatarCrop();
+            ProfileMessage.textContent = "Unable To Open The Image Editor.";
+            return;
+        }
+
+        const BaseScale = Math.max(
+            CropViewportWidth / CropImage.naturalWidth,
+            CropViewportHeight / CropImage.naturalHeight
+        );
+
+        CropImageScale = BaseScale;
+        CropImageWidth = CropImage.naturalWidth * BaseScale;
+        CropImageHeight = CropImage.naturalHeight * BaseScale;
+
+        CropImageX = (CropViewportWidth - CropImageWidth) / 2;
+        CropImageY = (CropViewportHeight - CropImageHeight) / 2;
+
+        AvatarCropImage.src = CropImageUrl;
+        AvatarCropZoom.value = "1";
+
+        RenderCropImage();
+
+        AvatarCropModal.hidden = false;
+    };
+
+    CropImage.onerror = () => {
+        RevokeCropImageUrl();
+        CropImage = null;
+        ProfileAvatarFile.value = "";
+        ProfileMessage.textContent = "Unable To Read This Image.";
+    };
+
+    CropImage.src = CropImageUrl;
+}
+
+function CloseAvatarCrop() {
+    AvatarCropModal.hidden = true;
+    IsDraggingCrop = false;
+
+    RevokeCropImageUrl();
+
+    CropImage = null;
+    AvatarCropImage.removeAttribute("src");
+}
+
+function CancelAvatarCrop() {
+    SelectedAvatarFile = null;
+    ProfileAvatarFile.value = "";
+
+    RevokeCropPreviewUrl();
+
+    SetAvatarPreview(CurrentAvatarUrl);
+    CloseAvatarCrop();
+}
+
+function HandleAvatarFileSelection() {
+    const File = ProfileAvatarFile.files?.[0];
+
+    ProfileMessage.textContent = "";
+    ProfileMessage.style.color = "";
+
+    if (!File) return;
+
+    const AllowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/gif"
+    ];
+
+    if (!AllowedTypes.includes(File.type)) {
+        ProfileAvatarFile.value = "";
+        ProfileMessage.textContent = "Please Select A JPG, PNG, WebP, Or GIF Image.";
+        return;
+    }
+
+    if (File.size > MaximumAvatarSize) {
+        ProfileAvatarFile.value = "";
+        ProfileMessage.textContent = "Your Image Cannot Exceed 5 MB.";
+        return;
+    }
+
+    if (File.size === 0) {
+        ProfileAvatarFile.value = "";
+        ProfileMessage.textContent = "This Image Is Empty.";
+        return;
+    }
+
+    OpenAvatarCrop(File);
+}
+
+function CreateCroppedAvatar() {
+    if (!CropImage || !CropImageScale) {
+        throw new Error("AvatarCropUnavailable");
+    }
+
+    const Canvas = document.createElement("canvas");
+    const Context = Canvas.getContext("2d");
+
+    if (!Context) {
+        throw new Error("AvatarCropUnavailable");
+    }
+
+    Canvas.width = 512;
+    Canvas.height = 512;
+
+    const SourceX = -CropImageX / CropImageScale;
+    const SourceY = -CropImageY / CropImageScale;
+    const SourceWidth = CropViewportWidth / CropImageScale;
+    const SourceHeight = CropViewportHeight / CropImageScale;
+
+    Context.drawImage(
+        CropImage,
+        SourceX,
+        SourceY,
+        SourceWidth,
+        SourceHeight,
+        0,
+        0,
+        512,
+        512
+    );
+
+    return new Promise((Resolve, Reject) => {
+        Canvas.toBlob(
+            (Blob) => {
+                if (!Blob) {
+                    Reject(new Error("AvatarCropUnavailable"));
+                    return;
+                }
+
+                Resolve(
+                    new File(
+                        [Blob],
+                        `avatar_${Date.now()}.jpg`,
+                        {
+                            type: "image/jpeg",
+                            lastModified: Date.now()
+                        }
+                    )
+                );
+            },
+            "image/jpeg",
+            0.92
+        );
+    });
+}
+
+async function SaveCroppedAvatar() {
+    if (!CropImage || AvatarCropSave.disabled) return;
+
+    SetButtonState(AvatarCropSave, true, "Processing...");
+
+    try {
+        const CroppedFile = await CreateCroppedAvatar();
+
+        RevokeCropPreviewUrl();
+
+        SelectedAvatarFile = CroppedFile;
+        CropPreviewUrl = URL.createObjectURL(CroppedFile);
+
+        SetAvatarPreview(CropPreviewUrl);
+        CloseAvatarCrop();
+    } catch (Error) {
+        ProfileMessage.textContent = "Unable To Process This Image. Please Try Again.";
+    } finally {
+        SetButtonState(AvatarCropSave, false, "Use Image");
+    }
+}
+
+async function UploadAvatar(File, User) {
+    const FileName = File.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+    let Response;
+
+    try {
+        Response = await fetch(AvatarUploadEndpoint, {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${await User.getIdToken()}`,
+                "Content-Type": File.type,
+                "X-File-Name": FileName
+            },
+            body: File
+        });
+    } catch (Error) {
+        throw new Error("AvatarUploadFailed");
+    }
+
+    let Result;
+
+    try {
+        Result = await Response.json();
+    } catch (Error) {
+        throw new Error("AvatarUploadFailed");
+    }
+
+    if (
+        !Response.ok ||
+        Result.Success !== true ||
+        typeof Result.Url !== "string" ||
+        !Result.Url ||
+        typeof Result.Key !== "string" ||
+        !Result.Key
+    ) {
+        throw new Error("AvatarUploadFailed");
+    }
+
+    return Result.Url;
+}
+
 function UpdateChatStatus(Text) {
     ChatStatus.textContent = Text;
     ChatStatus.hidden = !Text;
@@ -1035,6 +1350,13 @@ async function LoadAuthenticatedUser(User) {
         ProfileUsername.value = ProfileData.Username || "";
         ProfileDisplayName.value = ProfileData.DisplayName || "";
 
+        CurrentAvatarUrl = ProfileData.AvatarUrl || "";
+        SelectedAvatarFile = null;
+        ProfileAvatarFile.value = "";
+
+        RevokeCropPreviewUrl();
+        SetAvatarPreview(CurrentAvatarUrl);
+
         ProfileCache.set(User.uid, {
             ...ProfileData,
             Uid: User.uid
@@ -1071,6 +1393,55 @@ ProfileSettingsButton.addEventListener("click", () => {
 CloseProfileSettings.addEventListener("click", () => {
     AuthContainer.hidden = true;
     ChatContainer.hidden = false;
+});
+
+ProfileAvatarFile.addEventListener("change", HandleAvatarFileSelection);
+
+AvatarCropZoom.addEventListener("input", RenderCropImage);
+
+AvatarCropSave.addEventListener("click", SaveCroppedAvatar);
+
+AvatarCropCancel.addEventListener("click", CancelAvatarCrop);
+
+AvatarCropClose.addEventListener("click", CancelAvatarCrop);
+
+AvatarCropModal.addEventListener("click", (Event) => {
+    if (Event.target === AvatarCropModal) {
+        CancelAvatarCrop();
+    }
+});
+
+AvatarCropViewport.addEventListener("pointerdown", (Event) => {
+    if (!CropImage) return;
+
+    Event.preventDefault();
+
+    IsDraggingCrop = true;
+
+    CropDragStartX = Event.clientX;
+    CropDragStartY = Event.clientY;
+
+    CropDragImageX = CropImageX;
+    CropDragImageY = CropImageY;
+
+    AvatarCropViewport.setPointerCapture(Event.pointerId);
+});
+
+AvatarCropViewport.addEventListener("pointermove", (Event) => {
+    if (!IsDraggingCrop) return;
+
+    CropImageX = CropDragImageX + Event.clientX - CropDragStartX;
+    CropImageY = CropDragImageY + Event.clientY - CropDragStartY;
+
+    RenderCropImage();
+});
+
+AvatarCropViewport.addEventListener("pointerup", () => {
+    IsDraggingCrop = false;
+});
+
+AvatarCropViewport.addEventListener("pointercancel", () => {
+    IsDraggingCrop = false;
 });
 
 SignUpForm.addEventListener("submit", async (Event) => {
@@ -1226,6 +1597,13 @@ ProfileForm.addEventListener("submit", async (Event) => {
         const User = CurrentUser;
         const ProfileRef = doc(Db, "Profiles", User.uid);
 
+        let UpdatedAvatarUrl = CurrentAvatarUrl;
+
+        if (SelectedAvatarFile) {
+            ProfileMessage.textContent = "Uploading Profile Picture...";
+            UpdatedAvatarUrl = await UploadAvatar(SelectedAvatarFile, User);
+        }
+
         await runTransaction(Db, async (Transaction) => {
             const ProfileSnapshot = await Transaction.get(ProfileRef);
 
@@ -1274,6 +1652,7 @@ ProfileForm.addEventListener("submit", async (Event) => {
             Transaction.update(ProfileRef, {
                 Username: Username,
                 DisplayName: DisplayName,
+                AvatarUrl: UpdatedAvatarUrl,
                 UpdatedAt: serverTimestamp()
             });
         });
@@ -1284,8 +1663,16 @@ ProfileForm.addEventListener("submit", async (Event) => {
             ...ExistingProfile,
             Username: Username,
             DisplayName: DisplayName,
+            AvatarUrl: UpdatedAvatarUrl,
             Uid: User.uid
         };
+
+        CurrentAvatarUrl = UpdatedAvatarUrl;
+        SelectedAvatarFile = null;
+        ProfileAvatarFile.value = "";
+
+        RevokeCropPreviewUrl();
+        SetAvatarPreview(CurrentAvatarUrl);
 
         ProfileCache.set(User.uid, UpdatedProfile);
         UpdateMessageProfiles(User.uid);
@@ -1377,6 +1764,12 @@ onAuthStateChanged(Auth, async (User) => {
         StopChat();
 
         CurrentUser = null;
+        CurrentAvatarUrl = "";
+        SelectedAvatarFile = null;
+
+        ProfileAvatarFile.value = "";
+        RevokeCropPreviewUrl();
+        CloseAvatarCrop();
 
         ClearReply();
 
