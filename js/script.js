@@ -167,7 +167,6 @@ function GetUser(uid) {
     var profile = ProfileCache.get(uid) || GetProfileFallback(uid);
     return {
         name: profile.DisplayName || profile.Username || "Unknown User",
-        username: profile.Username || "",
         avatar: profile.AvatarUrl || ""
     };
 }
@@ -194,7 +193,6 @@ function Avatar(user) {
 
 function SetAuthor(name, user) {
     name.firstChild.textContent = user.name;
-    name.title = user.username ? "@" + user.username : "";
 }
 
 function EnsureProfileListener(uid) {
