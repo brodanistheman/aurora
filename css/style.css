@@ -548,20 +548,22 @@ button:disabled {
 }
 
 .ProfileAvatarSection {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 16px;
-    padding: var(--ModalGap) 0 calc(var(--ModalGap) - var(--FieldGap));
-    border-top: 1px solid #1c1c1c;
+    padding: 16px;
+    border: 1px solid #1c1c1c;
+    background: #070707;
 }
 
 .ProfileAvatarFrame {
-    flex: 0 0 72px;
-    width: 72px;
-    height: 72px;
+    flex: 0 0 56px;
+    width: 56px;
+    height: 56px;
     overflow: hidden;
     border-radius: 50%;
-    background: #171717;
+    background: #1c1c1c;
 }
 
 .ProfileAvatarPreview {
@@ -571,12 +573,24 @@ button:disabled {
     object-fit: cover;
 }
 
-.ProfileAvatarControls {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+.ProfileAvatarInfo {
+    flex: 1;
     min-width: 0;
+}
+
+.ProfileAvatarTitle {
+    margin: 0;
+    color: #ededed;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+}
+
+.ProfileAvatarHint {
+    margin: 0;
+    color: #777;
+    font-size: 12px;
+    line-height: 18px;
 }
 
 .ProfileAvatarFile {
@@ -589,6 +603,7 @@ button:disabled {
 
 .ProfileAvatarButton {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     height: 36px;
     padding: 0 16px;
@@ -607,13 +622,6 @@ button:disabled {
 .ProfileAvatarFile:focus-visible + .ProfileAvatarButton {
     outline: 2px solid #ededed;
     outline-offset: 2px;
-}
-
-.ProfileAvatarHint {
-    margin: 0;
-    color: #707070;
-    font-size: 11px;
-    line-height: 16px;
 }
 
 .AvatarCropViewport {
@@ -715,5 +723,16 @@ button:disabled {
 
     .Field input {
         font-size: 16px;
+    }
+
+    .ProfileAvatarSection {
+        gap: 12px;
+        padding: 12px;
+    }
+
+    .ProfileAvatarFrame {
+        flex-basis: 48px;
+        width: 48px;
+        height: 48px;
     }
 }
