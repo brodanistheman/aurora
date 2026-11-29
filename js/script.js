@@ -962,7 +962,7 @@ function Send() {
 function DeleteMessage(id) {
     var m = Find(id);
     if (!m || !CurrentUser || m.uid !== CurrentUser.uid) return;
-    if (!window.confirm("Permanently Delete This Message?")) return;
+    if (!window.confirm("Delete This Message?")) return;
 
     var session = ChatSession;
     if (Editing && Editing.id === id) StopEdit();
