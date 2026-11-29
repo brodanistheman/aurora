@@ -92,7 +92,7 @@ const AvatarCropSave = document.querySelector(".AvatarCropSave");
 
 const MessagePageSize = 30;
 const MaximumAvatarSize = 5 * 1024 * 1024;
-const AvatarUploadEndpoint = "https://aurora-media.4dapple.workers.dev/upload";
+const AvatarOutputSize = 160;
 
 let SignUpInProgress = false;
 let CurrentUser = null;
@@ -116,10 +116,9 @@ let CurrentPresenceStatus = null;
 let PresenceActivityListenersAttached = false;
 
 let CurrentAvatarUrl = "";
-let SelectedAvatarFile = null;
+let SelectedAvatarUrl = "";
 let CropImage = null;
 let CropImageUrl = null;
-let CropPreviewUrl = null;
 let CropImageScale = 1;
 let CropImageX = 0;
 let CropImageY = 0;
@@ -192,10 +191,6 @@ function GetUsernameErrorMessage(Error) {
 
     if (Error.message === "ProfileNotFound") {
         return "Your Profile Could Not Be Found.";
-    }
-
-    if (Error.message === "AvatarUploadFailed") {
-        return "Your Profile Picture Could Not Be Uploaded. Please Try Again.";
     }
 
     return "Unable To Save Your Profile. Please Try Again.";
@@ -791,6 +786,11 @@ function StopPresence() {
 }
 
 function SetAvatarPreview(Url) {
+    ProfileAvatarPreview.onerror = () => {
+        ProfileAvatarPreview.hidden = true;
+        ProfileAvatarPreview.removeAttribute("src");
+    };
+
     if (Url) {
         ProfileAvatarPreview.src = Url;
         ProfileAvatarPreview.hidden = false;
@@ -804,13 +804,6 @@ function RevokeCropImageUrl() {
     if (CropImageUrl) {
         URL.revokeObjectURL(CropImageUrl);
         CropImageUrl = null;
-    }
-}
-
-function RevokeCropPreviewUrl() {
-    if (CropPreviewUrl) {
-        URL.revokeObjectURL(CropPreviewUrl);
-        CropPreviewUrl = null;
     }
 }
 
@@ -927,10 +920,9 @@ function ResetProfileForm() {
     ProfileUsername.value = CurrentProfile?.Username || "";
     ProfileDisplayName.value = CurrentProfile?.DisplayName || "";
 
-    SelectedAvatarFile = null;
+    SelectedAvatarUrl = "";
     ProfileAvatarFile.value = "";
 
-    RevokeCropPreviewUrl();
     CloseAvatarCrop();
     SetAvatarPreview(CurrentAvatarUrl);
 }
@@ -982,114 +974,39 @@ function CreateCroppedAvatar() {
         throw new Error("AvatarCropUnavailable");
     }
 
-    Canvas.width = 512;
-    Canvas.height = 512;
+    Canvas.width = AvatarOutputSize;
+    Canvas.height = AvatarOutputSize;
 
-    const SourceX = -CropImageX / CropImageScale;
-    const SourceY = -CropImageY / CropImageScale;
-    const SourceWidth = CropViewportWidth / CropImageScale;
-    const SourceHeight = CropViewportHeight / CropImageScale;
+    Context.imageSmoothingQuality = "high";
 
     Context.drawImage(
         CropImage,
-        SourceX,
-        SourceY,
-        SourceWidth,
-        SourceHeight,
+        -CropImageX / CropImageScale,
+        -CropImageY / CropImageScale,
+        CropViewportWidth / CropImageScale,
+        CropViewportHeight / CropImageScale,
         0,
         0,
-        512,
-        512
+        AvatarOutputSize,
+        AvatarOutputSize
     );
 
-    return new Promise((Resolve, Reject) => {
-        Canvas.toBlob(
-            (Blob) => {
-                if (!Blob) {
-                    Reject(new Error("AvatarCropUnavailable"));
-                    return;
-                }
-
-                Resolve(
-                    new File(
-                        [Blob],
-                        `avatar_${Date.now()}.jpg`,
-                        {
-                            type: "image/jpeg",
-                            lastModified: Date.now()
-                        }
-                    )
-                );
-            },
-            "image/jpeg",
-            0.92
-        );
-    });
+    return Canvas.toDataURL("image/jpeg", 0.85);
 }
 
-async function SaveCroppedAvatar() {
-    if (!CropImage || AvatarCropSave.disabled) return;
-
-    SetButtonState(AvatarCropSave, true, "Processing...");
+function SaveCroppedAvatar() {
+    if (!CropImage) return;
 
     try {
-        const CroppedFile = await CreateCroppedAvatar();
+        SelectedAvatarUrl = CreateCroppedAvatar();
 
-        RevokeCropPreviewUrl();
-
-        SelectedAvatarFile = CroppedFile;
-        CropPreviewUrl = URL.createObjectURL(CroppedFile);
-
-        SetAvatarPreview(CropPreviewUrl);
+        SetAvatarPreview(SelectedAvatarUrl);
         ProfileAvatarFile.value = "";
         CloseAvatarCrop();
     } catch (Error) {
         CancelAvatarCrop();
         SetProfileMessage("Unable To Process This Image. Please Try Again.");
-    } finally {
-        SetButtonState(AvatarCropSave, false, "Use Image");
     }
-}
-
-async function UploadAvatar(File, User) {
-    const FileName = File.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-
-    let Response;
-
-    try {
-        Response = await fetch(AvatarUploadEndpoint, {
-            method: "POST",
-            headers: {
-                Authorization: `Bearer ${await User.getIdToken()}`,
-                "Content-Type": File.type,
-                "X-File-Name": FileName
-            },
-            body: File
-        });
-    } catch {
-        throw new Error("AvatarUploadFailed");
-    }
-
-    let Result;
-
-    try {
-        Result = await Response.json();
-    } catch {
-        throw new Error("AvatarUploadFailed");
-    }
-
-    if (
-        !Response.ok ||
-        Result.Success !== true ||
-        typeof Result.Url !== "string" ||
-        !Result.Url ||
-        typeof Result.Key !== "string" ||
-        !Result.Key
-    ) {
-        throw new Error("AvatarUploadFailed");
-    }
-
-    return Result.Url;
 }
 
 function UpdateChatStatus(Text) {
@@ -1646,12 +1563,7 @@ ProfileForm.addEventListener("submit", async (Event) => {
         const User = CurrentUser;
         const ProfileRef = doc(Db, "Profiles", User.uid);
 
-        let UpdatedAvatarUrl = CurrentAvatarUrl;
-
-        if (SelectedAvatarFile) {
-            SetProfileMessage("Uploading Profile Picture...", true);
-            UpdatedAvatarUrl = await UploadAvatar(SelectedAvatarFile, User);
-        }
+        const UpdatedAvatarUrl = SelectedAvatarUrl || CurrentAvatarUrl;
 
         await runTransaction(Db, async (Transaction) => {
             const ProfileSnapshot = await Transaction.get(ProfileRef);
@@ -1716,10 +1628,9 @@ ProfileForm.addEventListener("submit", async (Event) => {
         };
 
         CurrentAvatarUrl = UpdatedAvatarUrl;
-        SelectedAvatarFile = null;
+        SelectedAvatarUrl = "";
         ProfileAvatarFile.value = "";
 
-        RevokeCropPreviewUrl();
         SetAvatarPreview(CurrentAvatarUrl);
 
         CurrentProfile = UpdatedProfile;
