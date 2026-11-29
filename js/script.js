@@ -1019,11 +1019,25 @@ if ("speechSynthesis" in window) {
     window.speechSynthesis.addEventListener("voiceschanged", PickVoice);
 }
 
+function IsSpeaking(id) {
+    return !!SpeechUtterance && SpeechId === id;
+}
+
+function SpeakLabel(id) {
+    return IsSpeaking(id) ? "Stop Speaking" : "Speak Message";
+}
+
+function RefreshSpeakButton() {
+    var button = Menu.querySelector("[data-speak] span");
+    if (button && MenuItem) button.textContent = SpeakLabel(MenuItem.dataset.id);
+}
+
 function StopSpeaking(id) {
     if (!SpeechUtterance || (id && SpeechId !== id)) return;
     SpeechUtterance = null;
     SpeechId = null;
     window.speechSynthesis.cancel();
+    RefreshSpeakButton();
 }
 
 function SpeakMessage(m) {
@@ -1060,7 +1074,10 @@ function SpeakMessage(m) {
         utterance.lang = SpeechVoice.lang;
     }
     utterance.onend = utterance.onerror = function () {
-        if (SpeechUtterance === utterance) SpeechUtterance = null;
+        if (SpeechUtterance !== utterance) return;
+        SpeechUtterance = null;
+        SpeechId = null;
+        RefreshSpeakButton();
     };
 
     SpeechUtterance = utterance;
@@ -1112,15 +1129,17 @@ function BuildMenu(m) {
     var groups = [];
 
     var respond = [MenuButton("reply", "Reply", function () { SetReply(id); FocusInput(); })];
-    if (mine) respond.push(MenuButton("pencil", "Edit message", function () { StartEdit(id); }));
+    if (mine) respond.push(MenuButton("pencil", "Edit Message", function () { StartEdit(id); }));
     groups.push(respond);
 
     var share = [];
-    if (m.text) share.push(MenuButton("copy", "Copy text", function () { if (Find(id)) CopyText(Find(id).text); }));
-    share.push(MenuButton("volume", "Speak Message", function () { if (Find(id)) SpeakMessage(Find(id)); }));
+    if (m.text) share.push(MenuButton("copy", "Copy Text", function () { if (Find(id)) CopyText(Find(id).text); }));
+    var speak = MenuButton("volume", SpeakLabel(id), function () { if (Find(id)) SpeakMessage(Find(id)); });
+    speak.dataset.speak = "";
+    share.push(speak);
     groups.push(share);
 
-    if (mine) groups.push([MenuButton("trash", "Delete message", function () { DeleteMessage(id); }, true)]);
+    if (mine) groups.push([MenuButton("trash", "Delete Message", function () { DeleteMessage(id); }, true)]);
 
     groups.forEach(function (group, i) {
         if (i) {
