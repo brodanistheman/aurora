@@ -39,7 +39,7 @@ import {
 var AuthContainer = document.querySelector(".AuthContainer");
 
 var ChatContainer = document.getElementById("ChatContainer");
-var ChatHeader = document.getElementById("ChatHeader");
+var Scroller = document.getElementById("Scroller");
 var ChatStatus = document.getElementById("ChatStatus");
 var Page = document.getElementById("Page");
 var Notice = document.getElementById("Notice");
@@ -750,12 +750,12 @@ function RemoveMessage(id, deleted) {
 /* Scrolling */
 
 function IsAtBottom() {
-    return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    return Scroller.scrollHeight - Scroller.scrollTop - Scroller.clientHeight <= 2;
 }
 
 function ScrollToBottom() {
     Stuck = true;
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+    Scroller.scrollTo({ top: Scroller.scrollHeight, behavior: "instant" });
 }
 
 function KeepBottom(change) {
@@ -771,7 +771,7 @@ function KeepPlace(change) {
         return;
     }
 
-    var edge = ChatHeader.offsetHeight;
+    var edge = Scroller.getBoundingClientRect().top;
     var anchors = Array.prototype.filter.call(Page.children, function (el) {
         return el.getBoundingClientRect().bottom > edge;
     }).slice(0, 5);
@@ -782,15 +782,17 @@ function KeepPlace(change) {
     for (var i = 0; i < anchors.length; i++) {
         if (!anchors[i].isConnected) continue;
         var moved = anchors[i].getBoundingClientRect().top - tops[i];
-        if (Math.abs(moved) >= 1) window.scrollBy({ top: moved, behavior: "instant" });
+        if (Math.abs(moved) >= 1) Scroller.scrollBy({ top: moved, behavior: "instant" });
         break;
     }
 }
 
 if ("ResizeObserver" in window) {
-    new ResizeObserver(function () {
+    var SizeWatcher = new ResizeObserver(function () {
         if (Stuck && Menu.hidden && !ChatContainer.hidden) ScrollToBottom();
-    }).observe(Page);
+    });
+    SizeWatcher.observe(Page);
+    SizeWatcher.observe(Scroller);
 }
 
 /* Composer */
@@ -1429,7 +1431,7 @@ function SettlePage(page, documents) {
     setTimeout(function () {
         if (session !== ChatSession) return;
         if (PendingJump) ContinueJump();
-        else if (window.scrollY < 200) LoadOlderMessages();
+        else if (Scroller.scrollTop < 200) LoadOlderMessages();
     }, 0);
 }
 
@@ -2444,11 +2446,11 @@ document.addEventListener("pointerdown", function (e) {
 
 document.addEventListener("wheel", function () { PendingJump = null; }, { passive: true });
 
-window.addEventListener("scroll", function () {
+Scroller.addEventListener("scroll", function () {
     if (ChatContainer.hidden) return;
     Stuck = IsAtBottom();
     CloseMenu();
-    if (window.scrollY < 200) LoadOlderMessages();
+    if (Scroller.scrollTop < 200) LoadOlderMessages();
 });
 
 window.addEventListener("resize", function () {

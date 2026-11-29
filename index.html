@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#000000">
 <title>Aurora</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,9 +25,11 @@
         </div>
     </header>
 
-    <p class="ChatStatus" id="ChatStatus" role="status">Loading Messages...</p>
+    <div class="Scroller" id="Scroller">
+        <p class="ChatStatus" id="ChatStatus" role="status">Loading Messages...</p>
 
-    <div class="Page" id="Page" aria-live="polite"></div>
+        <div class="Page" id="Page" aria-live="polite"></div>
+    </div>
 
     <div class="Composer">
         <div class="Field">
