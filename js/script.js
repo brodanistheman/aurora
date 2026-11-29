@@ -460,6 +460,7 @@ function ShowGif(content, url, width, height, full, failed) {
     var video = /\.(mp4|webm)$/i.test(url.split("?")[0]);
     var el = document.createElement(video ? "video" : "img");
     el.className = "Gif";
+    el.draggable = false;
     el.onerror = function () {
         if (!el.isConnected) return;
         KeepPlace(failed);
@@ -663,6 +664,7 @@ function AddMessage(m) {
     m.images.forEach(function (url) {
         var photo = document.createElement("img");
         photo.className = "Photo";
+        photo.draggable = false;
         photo.onerror = function () { photo.remove(); };
         photo.src = url;
         photo.width = 800;
@@ -1157,6 +1159,11 @@ document.addEventListener("contextmenu", function (e) {
     if (!item) return;
     e.preventDefault();
     OpenMenu(item, e.clientX, e.clientY);
+
+    if (Press) {
+        clearTimeout(PressTimer);
+        Press.opened = true;
+    }
 });
 
 /* Touch gestures */
@@ -1164,36 +1171,28 @@ document.addEventListener("contextmenu", function (e) {
 var PressTimer;
 var Press = null;
 var LongPressMs = 450;
-var SwipeAt = 56;
-var SwipeMax = 72;
 
 function Buzz() {
     if (navigator.vibrate) navigator.vibrate(10);
 }
 
-function ResetSwipe(item) {
-    item.style.transition = "transform 150ms ease";
-    item.style.transform = "";
-    setTimeout(function () { item.style.transition = ""; }, 170);
+function CancelPress() {
+    clearTimeout(PressTimer);
+    Press = null;
 }
 
 document.addEventListener("touchstart", function (e) {
-    clearTimeout(PressTimer);
+    CancelPress();
     PendingJump = null;
-    if (e.touches.length !== 1) {
-        if (Press && Press.swiping) ResetSwipe(Press.item);
-        Press = null;
-        return;
-    }
+    if (e.touches.length !== 1) return;
+
     var item = e.target.closest(".Item");
-    if (!item) {
-        Press = null;
-        return;
-    }
+    if (!item) return;
+
     var t = e.touches[0];
-    Press = { item: item, x: t.clientX, y: t.clientY, dx: 0, swiping: false, opened: false, buzzed: false };
+    Press = { item: item, x: t.clientX, y: t.clientY, opened: false };
     PressTimer = setTimeout(function () {
-        if (!Press || Press.swiping || !Press.item.isConnected) return;
+        if (!Press || !Press.item.isConnected) return;
         Press.opened = true;
         OpenMenu(item, Press.x, Press.y);
         Buzz();
@@ -1203,47 +1202,15 @@ document.addEventListener("touchstart", function (e) {
 document.addEventListener("touchmove", function (e) {
     if (!Press || Press.opened) return;
     var t = e.touches[0];
-    var dx = t.clientX - Press.x;
-    var dy = t.clientY - Press.y;
-
-    if (!Press.swiping) {
-        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearTimeout(PressTimer);
-        if (dx > 10 && dx > Math.abs(dy) * 1.5) Press.swiping = true;
-        else return;
-    }
-
-    Press.dx = dx;
-    Press.item.style.transform = "translateX(" + Math.min(Math.max(dx, 0), SwipeMax) + "px)";
-    if (dx >= SwipeAt && !Press.buzzed) {
-        Press.buzzed = true;
-        Buzz();
-    }
+    if (Math.abs(t.clientX - Press.x) > 10 || Math.abs(t.clientY - Press.y) > 10) CancelPress();
 }, { passive: true });
 
 document.addEventListener("touchend", function (e) {
-    clearTimeout(PressTimer);
-    if (!Press) return;
-    var p = Press;
-    Press = null;
-
-    if (p.opened) {
-        if (e.cancelable) e.preventDefault();
-        return;
-    }
-    if (p.swiping) {
-        ResetSwipe(p.item);
-        if (p.dx >= SwipeAt && p.item.isConnected) {
-            SetReply(p.item.dataset.id);
-            FocusInput();
-        }
-    }
+    if (Press && Press.opened && e.cancelable) e.preventDefault();
+    CancelPress();
 });
 
-document.addEventListener("touchcancel", function () {
-    clearTimeout(PressTimer);
-    if (Press && Press.swiping) ResetSwipe(Press.item);
-    Press = null;
-});
+document.addEventListener("touchcancel", CancelPress);
 
 /* Lightbox */
 
@@ -1267,6 +1234,7 @@ function OpenLightbox(source) {
         big.alt = "";
     }
     big.src = url;
+    big.draggable = false;
 
     big.addEventListener("click", function (e) {
         e.stopPropagation();
@@ -2478,7 +2446,7 @@ Lightbox.addEventListener("wheel", function (e) { e.preventDefault(); }, { passi
 
 document.addEventListener("click", function (e) {
     var media = e.target.closest(".Photo, .Gif");
-    if (media) OpenLightbox(media);
+    if (media && Menu.hidden) OpenLightbox(media);
 });
 
 document.addEventListener("keydown", function (e) {

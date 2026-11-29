@@ -64,7 +64,6 @@ textarea {
 .Item {
     position: relative;
     margin-bottom: 24px;
-    touch-action: pan-y;
     -webkit-tap-highlight-color: transparent;
 }
 
@@ -509,6 +508,16 @@ strong {
 .Photo,
 .Gif {
     cursor: pointer;
+}
+
+.Photo,
+.Gif,
+.Lightbox img,
+.Lightbox video {
+    -webkit-user-drag: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
 }
 
 .Lightbox {
