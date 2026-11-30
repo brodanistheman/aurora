@@ -93,8 +93,25 @@ var AvatarCropSave = document.querySelector(".AvatarCropSave");
 var MessagePageSize = 30;
 var MessageLengthLimit = 10000;
 var JumpPageLimit = 20;
+var LoadMoreThreshold = 600;
 var MaximumAvatarSize = 5 * 1024 * 1024;
 var AvatarOutputSize = 160;
+
+var LoadingScreen = document.getElementById("LoadingScreen");
+var LoadingTimer = null;
+
+function ShowLoading() {
+    LoadingScreen.hidden = false;
+    clearTimeout(LoadingTimer);
+    LoadingTimer = setTimeout(HideLoading, 10000);
+}
+
+function HideLoading() {
+    clearTimeout(LoadingTimer);
+    LoadingScreen.hidden = true;
+}
+
+LoadingTimer = setTimeout(HideLoading, 10000);
 
 var SignUpInProgress = false;
 var CurrentUser = null;
@@ -387,6 +404,12 @@ function Find(id) {
     return ById[id] || Parents[id] || null;
 }
 
+function AttachmentHint() {
+    return window.matchMedia("(pointer: coarse)").matches
+        ? "Tap to see attachment"
+        : "Click to see attachment";
+}
+
 function DrawPreview(reply, id) {
     var target = Find(id);
     var deleted = !target && Parents[id] === null;
@@ -409,7 +432,14 @@ function DrawPreview(reply, id) {
         snippet.className = "ReplySnippet ReplyJump";
         snippet.addEventListener("click", function () { JumpTo(id); });
         var preview = ShownText(target).replace(/^> /gm, "").replace(/^- /gm, "");
-        WriteInline(snippet, preview || (target.hidden ? "GIF" : target.images.length ? "Image" : "Message"), true);
+        if (preview) {
+            WriteInline(snippet, preview, true);
+        } else if (target.hidden || target.images.length) {
+            snippet.classList.add("Attachment");
+            snippet.textContent = AttachmentHint();
+        } else {
+            snippet.textContent = "Message";
+        }
         text.appendChild(snippet);
     } else if (deleted) {
         text.textContent = "Original message was deleted";
@@ -752,6 +782,7 @@ function IsAtBottom() {
 
 function ScrollToBottom() {
     Stuck = true;
+    Anchor = null;
     Scroller.scrollTo({ top: Scroller.scrollHeight, behavior: "instant" });
 }
 
@@ -759,6 +790,22 @@ function KeepBottom(change) {
     var atBottom = IsAtBottom();
     change();
     if (atBottom) ScrollToBottom();
+}
+
+var Anchor = null;
+
+function SaveAnchor() {
+    Anchor = null;
+    if (Stuck) return;
+
+    var edge = Scroller.getBoundingClientRect().top;
+    for (var el = Page.firstElementChild; el; el = el.nextElementSibling) {
+        var rect = el.getBoundingClientRect();
+        if (rect.bottom > edge) {
+            Anchor = { el: el, top: rect.top };
+            return;
+        }
+    }
 }
 
 function KeepPlace(change) {
@@ -782,11 +829,23 @@ function KeepPlace(change) {
         if (Math.abs(moved) >= 1) Scroller.scrollBy({ top: moved, behavior: "instant" });
         break;
     }
+
+    SaveAnchor();
 }
 
 if ("ResizeObserver" in window) {
     var SizeWatcher = new ResizeObserver(function () {
-        if (Stuck && Menu.hidden && !ChatContainer.hidden) ScrollToBottom();
+        if (ChatContainer.hidden) return;
+
+        if (Stuck && Menu.hidden) {
+            ScrollToBottom();
+            return;
+        }
+
+        if (Anchor && Anchor.el.isConnected) {
+            var moved = Anchor.el.getBoundingClientRect().top - Anchor.top;
+            if (Math.abs(moved) >= 1) Scroller.scrollBy({ top: moved, behavior: "instant" });
+        }
     });
     SizeWatcher.observe(Page);
     SizeWatcher.observe(Scroller);
@@ -1398,6 +1457,7 @@ function ListenToPage(page) {
             } else {
                 LoadError = "Unable To Load Messages: " + GetErrorCode(error);
                 UpdateStatus();
+                HideLoading();
             }
         }
     );
@@ -1411,6 +1471,8 @@ function SettlePage(page, documents) {
 
     if (page.after) IsLoadingOlder = false;
     else LatestLoaded = true;
+
+    if (!page.after) HideLoading();
 
     HasMoreMessages = !!end && documents.length === MessagePageSize;
 
@@ -1428,7 +1490,7 @@ function SettlePage(page, documents) {
     setTimeout(function () {
         if (session !== ChatSession) return;
         if (PendingJump) ContinueJump();
-        else if (Scroller.scrollTop < 200) LoadOlderMessages();
+        else if (Scroller.scrollTop < LoadMoreThreshold) LoadOlderMessages();
     }, 0);
 }
 
@@ -1468,6 +1530,7 @@ function StopChat() {
     LoadError = "";
     PendingJump = null;
     Stuck = true;
+    Anchor = null;
     Page.textContent = "";
 
     ReplyingTo = null;
@@ -2120,6 +2183,8 @@ function CloseSettings() {
 }
 
 function LoadAuthenticatedUser(user) {
+    ShowLoading();
+
     if (PresenceUserId && PresenceUserId !== user.uid) StopPresence();
 
     CurrentUser = user;
@@ -2174,6 +2239,7 @@ function LoadAuthenticatedUser(user) {
                 ? "Your Profile Could Not Be Found."
                 : "Unable To Load Your Account. Please Refresh The Page Or Sign Out.";
             UpdateStatus();
+            HideLoading();
         });
 }
 
@@ -2407,6 +2473,28 @@ function HandleSignedOut() {
 
     ShowView("SignIn");
     AuthContainer.hidden = false;
+
+    HideLoading();
+}
+
+/* Mobile keyboard */
+
+function SyncViewport() {
+    var viewport = window.visualViewport;
+    if (!viewport) return;
+
+    ChatContainer.style.height = viewport.height + "px";
+    ChatContainer.style.transform = viewport.offsetTop
+        ? "translateY(" + viewport.offsetTop + "px)"
+        : "";
+
+    if (Stuck && !ChatContainer.hidden) ScrollToBottom();
+}
+
+if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", SyncViewport);
+    window.visualViewport.addEventListener("scroll", SyncViewport);
+    SyncViewport();
 }
 
 /* Events */
@@ -2446,8 +2534,9 @@ document.addEventListener("wheel", function () { PendingJump = null; }, { passiv
 Scroller.addEventListener("scroll", function () {
     if (ChatContainer.hidden) return;
     Stuck = IsAtBottom();
+    SaveAnchor();
     CloseMenu();
-    if (Scroller.scrollTop < 200) LoadOlderMessages();
+    if (Scroller.scrollTop < LoadMoreThreshold) LoadOlderMessages();
 });
 
 window.addEventListener("resize", function () {
