@@ -195,6 +195,7 @@ function SetAvatar(wrap, url) {
     if (!url) return;
 
     var img = document.createElement("img");
+    img.draggable = false;
     img.src = url;
     img.alt = "";
     img.onerror = function () { img.remove(); };
@@ -776,6 +777,8 @@ function RemoveMessage(id, deleted) {
 
 /* Scrolling */
 
+var Anchor = null;
+
 function IsAtBottom() {
     return Scroller.scrollHeight - Scroller.scrollTop - Scroller.clientHeight <= 2;
 }
@@ -791,8 +794,6 @@ function KeepBottom(change) {
     change();
     if (atBottom) ScrollToBottom();
 }
-
-var Anchor = null;
 
 function SaveAnchor() {
     Anchor = null;

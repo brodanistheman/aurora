@@ -155,6 +155,9 @@ textarea {
     flex-shrink: 0;
     position: relative;
     z-index: 1;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 .Avatar:empty {
@@ -166,6 +169,11 @@ textarea {
     height: 100%;
     object-fit: cover;
     display: block;
+    pointer-events: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
 .Content {
@@ -880,6 +888,9 @@ button:disabled {
     overflow: hidden;
     border-radius: 50%;
     background: var(--Raised);
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 .ProfileAvatarPreview {
@@ -887,6 +898,11 @@ button:disabled {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    pointer-events: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
 .ProfileAvatarFile {
