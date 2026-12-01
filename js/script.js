@@ -93,7 +93,7 @@ var AvatarCropSave = document.querySelector(".AvatarCropSave");
 var MessagePageSize = 30;
 var MessageLengthLimit = 10000;
 var JumpPageLimit = 20;
-var LoadMoreThreshold = 600;
+var LoadMoreThreshold = 1500;
 var MaximumAvatarSize = 5 * 1024 * 1024;
 var AvatarOutputSize = 160;
 
@@ -273,6 +273,8 @@ function JumpTo(id) {
         ContinueJump();
         return;
     }
+
+    if (el.classList.contains("Deferred")) RevealOlder();
 
     el.scrollIntoView({ behavior: "instant", block: "center" });
     Stuck = IsAtBottom();
@@ -642,10 +644,10 @@ function PlaceItem(item, m) {
     Page.insertBefore(item, before);
 }
 
-function AddMessage(m) {
+function AddMessage(m, deferred) {
     var user = GetUser(m.uid);
     var item = document.createElement("div");
-    item.className = "Item";
+    item.className = deferred ? "Item Deferred" : "Item";
     item.id = "m" + m.id;
     item.dataset.id = m.id;
     item.dataset.uid = m.uid;
@@ -708,7 +710,7 @@ function AddMessage(m) {
     DrawGif(content, m);
 }
 
-function UpsertMessage(m) {
+function UpsertMessage(m, deferred) {
     var old = ById[m.id];
     delete Parents[m.id];
     StopParentListener(m.id);
@@ -716,7 +718,7 @@ function UpsertMessage(m) {
 
     if (!old) {
         ById[m.id] = m;
-        AddMessage(m);
+        AddMessage(m, deferred);
         RefreshPreviews(m.id);
         if (ReplyingTo === m.id) DrawBar();
         return;
@@ -1425,6 +1427,7 @@ function UpdateStatus() {
 function ListenToPage(page) {
     var session = ChatSession;
     var bounded = !!page.end;
+    var deferred = !!page.after;
     var parts = [collection(Db, "Messages"), orderBy("CreatedAt", "desc")];
 
     if (page.after) parts.push(startAfter(page.after));
@@ -1440,7 +1443,7 @@ function ListenToPage(page) {
             KeepPlace(function () {
                 snapshot.docChanges({ includeMetadataChanges: true }).reverse().forEach(function (change) {
                     if (change.type === "removed") RemoveMessage(change.doc.id, bounded);
-                    else UpsertMessage(ReadMessage(change.doc));
+                    else UpsertMessage(ReadMessage(change.doc), deferred);
                 });
             });
 
@@ -1491,7 +1494,8 @@ function SettlePage(page, documents) {
     setTimeout(function () {
         if (session !== ChatSession) return;
         if (PendingJump) ContinueJump();
-        else if (Scroller.scrollTop < LoadMoreThreshold) LoadOlderMessages();
+        else if (Scroller.scrollTop < LoadMoreThreshold) RevealOlder();
+        else if (!Page.querySelector(".Item.Deferred")) LoadOlderMessages();
     }, 0);
 }
 
@@ -1499,6 +1503,25 @@ function WatchPage(after) {
     var page = { after: after, end: null, stop: null };
     MessagePages.push(page);
     ListenToPage(page);
+}
+
+function RevealOlder() {
+    var hidden = Page.querySelectorAll(".Item.Deferred");
+
+    if (!hidden.length) {
+        LoadOlderMessages();
+        return;
+    }
+
+    var top = Scroller.scrollTop;
+    var height = Scroller.scrollHeight;
+
+    hidden.forEach(function (item) { item.classList.remove("Deferred"); });
+
+    Scroller.scrollTop = top + (Scroller.scrollHeight - height);
+    SaveAnchor();
+
+    LoadOlderMessages();
 }
 
 function LoadOlderMessages() {
@@ -2480,21 +2503,43 @@ function HandleSignedOut() {
 
 /* Mobile keyboard */
 
-function SyncViewport() {
+var ViewportFrame = 0;
+
+function ApplyViewport() {
+    ViewportFrame = 0;
+
     var viewport = window.visualViewport;
     if (!viewport) return;
 
-    ChatContainer.style.height = viewport.height + "px";
-    ChatContainer.style.transform = viewport.offsetTop
-        ? "translateY(" + viewport.offsetTop + "px)"
-        : "";
+    var keyboardOpen = window.innerHeight - viewport.height > 80;
+
+    if (keyboardOpen) {
+        ChatContainer.style.height = Math.round(viewport.height) + "px";
+        ChatContainer.style.transform = viewport.offsetTop > 1
+            ? "translateY(" + Math.round(viewport.offsetTop) + "px)"
+            : "";
+    } else {
+        ChatContainer.style.height = "";
+        ChatContainer.style.transform = "";
+    }
 
     if (Stuck && !ChatContainer.hidden) ScrollToBottom();
+}
+
+function SyncViewport() {
+    if (!ViewportFrame) ViewportFrame = requestAnimationFrame(ApplyViewport);
+}
+
+function SyncViewportSoon() {
+    SyncViewport();
+    [120, 320, 650].forEach(function (delay) { setTimeout(SyncViewport, delay); });
 }
 
 if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", SyncViewport);
     window.visualViewport.addEventListener("scroll", SyncViewport);
+    Input.addEventListener("focus", SyncViewportSoon);
+    Input.addEventListener("blur", SyncViewportSoon);
     SyncViewport();
 }
 
@@ -2537,7 +2582,7 @@ Scroller.addEventListener("scroll", function () {
     Stuck = IsAtBottom();
     SaveAnchor();
     CloseMenu();
-    if (Scroller.scrollTop < LoadMoreThreshold) LoadOlderMessages();
+    if (Scroller.scrollTop < LoadMoreThreshold) RevealOlder();
 });
 
 window.addEventListener("resize", function () {

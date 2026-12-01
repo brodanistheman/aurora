@@ -37,6 +37,9 @@ textarea {
 }
 
 body {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
     margin: 0;
     min-height: 100vh;
     min-height: 100dvh;
@@ -282,6 +285,10 @@ strong {
 .Reply .Message {
     align-items: center;
     gap: 8px;
+}
+
+.Item.Deferred {
+    display: none;
 }
 
 .Reply .Avatar {
@@ -792,8 +799,16 @@ button:disabled {
     border: 0;
     background: transparent;
     color: var(--Muted);
-    font-size: 24px;
-    line-height: 1;
+}
+
+.ModalClose svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
 }
 
 .ModalClose:hover {
