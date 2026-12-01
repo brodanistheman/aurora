@@ -19,6 +19,7 @@ import {
     orderBy,
     limit,
     startAfter,
+    getDocs,
     endAt,
     onSnapshot,
     addDoc,
@@ -93,7 +94,6 @@ var AvatarCropSave = document.querySelector(".AvatarCropSave");
 var MessagePageSize = 30;
 var MessageLengthLimit = 10000;
 var JumpPageLimit = 20;
-var LoadMoreThreshold = 1500;
 var MaximumAvatarSize = 5 * 1024 * 1024;
 var AvatarOutputSize = 160;
 
@@ -1162,6 +1162,15 @@ function ContinueQuote() {
 
 var MenuItem = null;
 
+Menu.addEventListener("wheel", function (event) {
+    event.stopPropagation();
+}, { passive: true });
+
+Menu.addEventListener("touchmove", function (event) {
+    event.stopPropagation();
+}, { passive: true });
+
+
 function CloseMenu() {
     Menu.hidden = true;
     if (MenuItem) MenuItem.classList.remove("MenuOpen");
@@ -1220,12 +1229,17 @@ function OpenMenu(item, x, y) {
     item.classList.add("MenuOpen");
     BuildMenu(m);
     Menu.hidden = false;
+
+    var margin = 8;
     var width = Menu.offsetWidth;
     var height = Menu.offsetHeight;
-    var flipX = x + width > document.documentElement.clientWidth - 8;
-    var flipY = y + height > document.documentElement.clientHeight - 8;
-    Menu.style.left = Math.max(8, flipX ? x - width : x) + "px";
-    Menu.style.top = Math.max(8, flipY ? y - height : y) + "px";
+    var viewportWidth = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    var viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    var left = x + width > viewportWidth - margin ? x - width : x;
+    var top = y + height > viewportHeight - margin ? y - height : y;
+
+    Menu.style.left = Math.max(margin, Math.min(left, viewportWidth - width - margin)) + "px";
+    Menu.style.top = Math.max(margin, Math.min(top, viewportHeight - height - margin)) + "px";
 }
 
 document.addEventListener("contextmenu", function (e) {
@@ -1426,12 +1440,7 @@ function UpdateStatus() {
 
 function ListenToPage(page) {
     var session = ChatSession;
-    var bounded = !!page.end;
-    var deferred = !!page.after;
-    var parts = [collection(Db, "Messages"), orderBy("CreatedAt", "desc")];
-
-    if (page.after) parts.push(startAfter(page.after));
-    parts.push(bounded ? endAt(page.end) : limit(MessagePageSize));
+    var parts = [collection(Db, "Messages"), orderBy("CreatedAt", "desc"), limit(MessagePageSize)];
 
     var unsubscribe = onSnapshot(
         query.apply(null, parts),
@@ -1442,27 +1451,26 @@ function ListenToPage(page) {
             LoadError = "";
             KeepPlace(function () {
                 snapshot.docChanges({ includeMetadataChanges: true }).reverse().forEach(function (change) {
-                    if (change.type === "removed") RemoveMessage(change.doc.id, bounded);
-                    else UpsertMessage(ReadMessage(change.doc), deferred);
+                    if (change.type === "removed") {
+                        getDoc(change.doc.ref).then(function (current) {
+                            if (session === ChatSession && !current.exists()) {
+                                RemoveMessage(change.doc.id, true);
+                            }
+                        }).catch(function () {});
+                    } else {
+                        UpsertMessage(ReadMessage(change.doc), false);
+                    }
                 });
             });
 
-            if (!bounded && !snapshot.metadata.fromCache) SettlePage(page, snapshot.docs);
+            if (!snapshot.metadata.fromCache) SettlePage(page, snapshot.docs);
             UpdateStatus();
         },
         function (error) {
             if (session !== ChatSession) return;
-
-            if (page.after) {
-                MessagePages.splice(MessagePages.indexOf(page), 1);
-                IsLoadingOlder = false;
-                PendingJump = null;
-                ShowNotice("Unable To Load Older Messages: " + GetErrorCode(error));
-            } else {
-                LoadError = "Unable To Load Messages: " + GetErrorCode(error);
-                UpdateStatus();
-                HideLoading();
-            }
+            LoadError = "Unable To Load Messages: " + GetErrorCode(error);
+            UpdateStatus();
+            HideLoading();
         }
     );
 
@@ -1470,33 +1478,26 @@ function ListenToPage(page) {
 }
 
 function SettlePage(page, documents) {
-    var committed = documents.filter(function (d) { return !d.metadata.hasPendingWrites; });
-    var end = committed[committed.length - 1] || null;
+    var committed = documents.filter(function (document) {
+        return !document.metadata.hasPendingWrites;
+    });
 
-    if (page.after) IsLoadingOlder = false;
-    else LatestLoaded = true;
+    LatestLoaded = true;
+    HideLoading();
 
-    if (!page.after) HideLoading();
-
-    HasMoreMessages = !!end && documents.length === MessagePageSize;
-
-    if (end) {
-        OldestSnapshot = end;
-        page.end = end;
-        page.stop();
-        ListenToPage(page);
-    } else if (page.after) {
-        page.stop();
-        MessagePages.splice(MessagePages.indexOf(page), 1);
+    if (committed.length) {
+        OldestSnapshot = committed[committed.length - 1];
+        HasMoreMessages = documents.length === MessagePageSize;
+    } else {
+        HasMoreMessages = false;
     }
 
-    var session = ChatSession;
-    setTimeout(function () {
-        if (session !== ChatSession) return;
-        if (PendingJump) ContinueJump();
-        else if (Scroller.scrollTop < LoadMoreThreshold) RevealOlder();
-        else if (!Page.querySelector(".Item.Deferred")) LoadOlderMessages();
-    }, 0);
+    UpdateStatus();
+
+    if (PendingJump) ContinueJump();
+    else if (Scroller.scrollHeight <= Scroller.clientHeight + 100 && HasMoreMessages) {
+        LoadOlderMessages();
+    }
 }
 
 function WatchPage(after) {
@@ -1506,21 +1507,6 @@ function WatchPage(after) {
 }
 
 function RevealOlder() {
-    var hidden = Page.querySelectorAll(".Item.Deferred");
-
-    if (!hidden.length) {
-        LoadOlderMessages();
-        return;
-    }
-
-    var top = Scroller.scrollTop;
-    var height = Scroller.scrollHeight;
-
-    hidden.forEach(function (item) { item.classList.remove("Deferred"); });
-
-    Scroller.scrollTop = top + (Scroller.scrollHeight - height);
-    SaveAnchor();
-
     LoadOlderMessages();
 }
 
@@ -1528,7 +1514,39 @@ function LoadOlderMessages() {
     if (IsLoadingOlder || !HasMoreMessages || !OldestSnapshot || !CurrentUser) return;
 
     IsLoadingOlder = true;
-    WatchPage(OldestSnapshot);
+    var session = ChatSession;
+    var cursor = OldestSnapshot;
+    var parts = [
+        collection(Db, "Messages"),
+        orderBy("CreatedAt", "desc"),
+        startAfter(cursor),
+        limit(MessagePageSize)
+    ];
+
+    getDocs(query.apply(null, parts))
+        .then(function (snapshot) {
+            if (session !== ChatSession) return;
+
+            var documents = snapshot.docs;
+            KeepPlace(function () {
+                documents.slice().reverse().forEach(function (document) {
+                    UpsertMessage(ReadMessage(document), false);
+                });
+            });
+
+            if (documents.length) OldestSnapshot = documents[documents.length - 1];
+            HasMoreMessages = documents.length === MessagePageSize;
+            IsLoadingOlder = false;
+
+            if (PendingJump) ContinueJump();
+            UpdateStatus();
+        })
+        .catch(function (error) {
+            if (session !== ChatSession) return;
+            IsLoadingOlder = false;
+            PendingJump = null;
+            ShowNotice("Unable To Load Older Messages: " + GetErrorCode(error));
+        });
 }
 
 function StopChat() {
@@ -2509,37 +2527,24 @@ function ApplyViewport() {
     ViewportFrame = 0;
 
     var viewport = window.visualViewport;
-    if (!viewport) return;
-
-    var keyboardOpen = window.innerHeight - viewport.height > 80;
-
-    if (keyboardOpen) {
-        ChatContainer.style.height = Math.round(viewport.height) + "px";
-        ChatContainer.style.transform = viewport.offsetTop > 1
-            ? "translateY(" + Math.round(viewport.offsetTop) + "px)"
-            : "";
-    } else {
-        ChatContainer.style.height = "";
-        ChatContainer.style.transform = "";
+    if (!viewport) {
+        ChatContainer.style.removeProperty("--ViewportHeight");
+        ChatContainer.style.removeProperty("--ViewportTop");
+        return;
     }
 
-    if (Stuck && !ChatContainer.hidden) ScrollToBottom();
+    ChatContainer.style.setProperty("--ViewportHeight", Math.max(0, Math.round(viewport.height)) + "px");
+    ChatContainer.style.setProperty("--ViewportTop", Math.max(0, Math.round(viewport.offsetTop)) + "px");
 }
 
 function SyncViewport() {
-    if (!ViewportFrame) ViewportFrame = requestAnimationFrame(ApplyViewport);
-}
-
-function SyncViewportSoon() {
-    SyncViewport();
-    [120, 320, 650].forEach(function (delay) { setTimeout(SyncViewport, delay); });
+    if (ViewportFrame) return;
+    ViewportFrame = requestAnimationFrame(ApplyViewport);
 }
 
 if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", SyncViewport);
-    window.visualViewport.addEventListener("scroll", SyncViewport);
-    Input.addEventListener("focus", SyncViewportSoon);
-    Input.addEventListener("blur", SyncViewportSoon);
+    window.visualViewport.addEventListener("resize", SyncViewport, { passive: true });
+    window.visualViewport.addEventListener("scroll", SyncViewport, { passive: true });
     SyncViewport();
 }
 
@@ -2581,14 +2586,12 @@ Scroller.addEventListener("scroll", function () {
     if (ChatContainer.hidden) return;
     Stuck = IsAtBottom();
     SaveAnchor();
-    CloseMenu();
-    if (Scroller.scrollTop < LoadMoreThreshold) RevealOlder();
+    if (Scroller.scrollTop <= 250) LoadOlderMessages();
 });
 
 window.addEventListener("resize", function () {
-    CloseMenu();
+    SyncViewport();
     ResizeInput();
-    if (Stuck && !ChatContainer.hidden) ScrollToBottom();
     if (!AvatarCropModal.hidden) RenderCropImage();
 });
 
