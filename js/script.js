@@ -48,11 +48,6 @@ var Input = document.getElementById("Input");
 var Composer = document.querySelector(".Composer");
 var ReplyBar = document.getElementById("ReplyBar");
 var Menu = document.getElementById("Menu");
-var SideDrawer = document.getElementById("SideDrawer");
-var DrawerBackdrop = document.getElementById("DrawerBackdrop");
-var DrawerClose = document.getElementById("DrawerClose");
-var SettingsOptions = document.getElementById("SettingsOptions");
-var ProfileSettingsOption = document.getElementById("ProfileSettingsOption");
 
 var ProfileSettingsButton = document.getElementById("ProfileSettingsButton");
 var ChatSignOutButton = document.getElementById("ChatSignOutButton");
@@ -863,19 +858,6 @@ if ("ResizeObserver" in window) {
     SizeWatcher.observe(Scroller);
 }
 
-function SyncComposerSpace() {
-    if (!Composer || !Scroller) return;
-    Scroller.style.paddingBottom = (Composer.offsetHeight + 20) + "px";
-}
-
-if ("ResizeObserver" in window) {
-    var ComposerWatcher = new ResizeObserver(SyncComposerSpace);
-    ComposerWatcher.observe(Composer);
-} else {
-    window.addEventListener("resize", SyncComposerSpace);
-}
-SyncComposerSpace();
-
 /* Composer */
 
 var NoticeTimer;
@@ -1179,105 +1161,6 @@ function ContinueQuote() {
     }
     return true;
 }
-
-/* Main navigation drawer */
-
-var DrawerGesture = null;
-var DrawerOpen = false;
-var SettingsExpanded = false;
-
-function ToggleSettingsOptions() {
-    SettingsExpanded = !SettingsExpanded;
-    SettingsOptions.hidden = !SettingsExpanded;
-    ProfileSettingsButton.setAttribute("aria-expanded", String(SettingsExpanded));
-}
-
-function OpenDrawer() {
-    if (ChatContainer.hidden || DrawerOpen) return;
-    CloseMenu();
-    DrawerOpen = true;
-    SideDrawer.hidden = false;
-    DrawerBackdrop.hidden = false;
-    SideDrawer.setAttribute("aria-hidden", "false");
-    requestAnimationFrame(function () {
-        SideDrawer.classList.add("Open");
-        DrawerBackdrop.classList.add("Visible");
-    });
-    document.body.classList.add("DrawerVisible");
-}
-
-function CloseDrawer() {
-    if (!DrawerOpen) return;
-    DrawerOpen = false;
-    SettingsExpanded = false;
-    SettingsOptions.hidden = true;
-    ProfileSettingsButton.setAttribute("aria-expanded", "false");
-    SideDrawer.classList.remove("Open");
-    DrawerBackdrop.classList.remove("Visible");
-    SideDrawer.setAttribute("aria-hidden", "true");
-    document.body.classList.remove("DrawerVisible");
-    setTimeout(function () {
-        if (!DrawerOpen) {
-            SideDrawer.hidden = true;
-            DrawerBackdrop.hidden = true;
-        }
-    }, 250);
-}
-
-function HandleDrawerPointerDown(event) {
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    if (ChatContainer.hidden || Menu.contains(event.target)) return;
-
-    var fromDrawer = DrawerOpen && SideDrawer.contains(event.target);
-    if (!fromDrawer && event.target.closest("button, input, textarea, select, a, .Lightbox")) return;
-
-    DrawerGesture = {
-        id: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        lastX: event.clientX,
-        fromDrawer: fromDrawer,
-        tracking: false
-    };
-}
-
-function HandleDrawerPointerMove(event) {
-    if (!DrawerGesture || DrawerGesture.id !== event.pointerId) return;
-    var dx = event.clientX - DrawerGesture.startX;
-    var dy = event.clientY - DrawerGesture.startY;
-    if (!DrawerGesture.tracking && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-        DrawerGesture.tracking = true;
-    }
-    if (!DrawerGesture.tracking) return;
-    DrawerGesture.lastX = event.clientX;
-    if (DrawerGesture.fromDrawer && dx < 0) {
-        SideDrawer.style.transition = "none";
-        SideDrawer.style.transform = "translateX(" + Math.max(-SideDrawer.offsetWidth, dx) + "px)";
-    } else if (!DrawerGesture.fromDrawer && dx > 0) {
-        OpenDrawer();
-        SideDrawer.style.transition = "none";
-        SideDrawer.style.transform = "translateX(" + Math.min(0, dx - SideDrawer.offsetWidth) + "px)";
-    }
-}
-
-function HandleDrawerPointerEnd(event) {
-    if (!DrawerGesture || DrawerGesture.id !== event.pointerId) return;
-    var gesture = DrawerGesture;
-    DrawerGesture = null;
-    if (!gesture.tracking) return;
-    SideDrawer.style.transition = "";
-    SideDrawer.style.transform = "";
-    var distance = event.clientX - gesture.startX;
-    if (gesture.fromDrawer && distance < -70) CloseDrawer();
-    else if (!gesture.fromDrawer && distance > 70) OpenDrawer();
-    else if (gesture.fromDrawer) OpenDrawer();
-    else CloseDrawer();
-}
-
-document.addEventListener("pointerdown", HandleDrawerPointerDown, { passive: true });
-document.addEventListener("pointermove", HandleDrawerPointerMove, { passive: true });
-document.addEventListener("pointerup", HandleDrawerPointerEnd, { passive: true });
-document.addEventListener("pointercancel", HandleDrawerPointerEnd, { passive: true });
 
 /* Context menu */
 
@@ -2328,7 +2211,6 @@ function ResetProfileForm() {
 }
 
 function OpenSettings() {
-    CloseDrawer();
     CloseMenu();
     CloseLightbox();
     ResetProfileForm();
@@ -2608,7 +2490,6 @@ function SaveProfile(e) {
 }
 
 function SignOutUser() {
-    CloseDrawer();
     SetButtonState(ChatSignOutButton, true, "Signing Out...");
     StopPresence();
 
@@ -2623,7 +2504,6 @@ function SignOutUser() {
 }
 
 function HandleSignedOut() {
-    CloseDrawer();
     StopPresence();
 
     CurrentUser = null;
@@ -2640,7 +2520,7 @@ function HandleSignedOut() {
     HideLoading();
 }
 
-/* Mobile keyboard */
+/* Mobile viewport and keyboard */
 
 var ViewportFrame = 0;
 
@@ -2650,32 +2530,29 @@ function ApplyViewport() {
 
     if (!viewport) {
         ChatContainer.style.setProperty("--ViewportTop", "0px");
-        ChatContainer.style.setProperty("--ViewportHeight", "100dvh");
-        ChatContainer.classList.remove("KeyboardOpen");
-        SyncComposerSpace();
+        ChatContainer.style.setProperty("--ViewportHeight", window.innerHeight + "px");
         return;
     }
 
-    var layoutHeight = document.documentElement.clientHeight || window.innerHeight;
-    var visibleBottom = viewport.height + viewport.offsetTop;
-    var keyboardInset = Math.max(0, layoutHeight - visibleBottom);
+    var visibleTop = Math.max(0, viewport.offsetTop || 0);
+    var visibleHeight = Math.max(1, viewport.height || window.innerHeight);
 
-    ChatContainer.style.setProperty("--ViewportTop", Math.round(viewport.offsetTop) + "px");
-    ChatContainer.style.setProperty("--ViewportHeight", Math.round(viewport.height) + "px");
-    ChatContainer.classList.toggle("KeyboardOpen", keyboardInset > 120);
-    SyncComposerSpace();
+    ChatContainer.style.setProperty("--ViewportTop", Math.round(visibleTop) + "px");
+    ChatContainer.style.setProperty("--ViewportHeight", Math.round(visibleHeight) + "px");
 }
 
 function SyncViewport() {
-    if (ViewportFrame) return;
+    if (ViewportFrame) cancelAnimationFrame(ViewportFrame);
     ViewportFrame = requestAnimationFrame(ApplyViewport);
 }
 
 if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", SyncViewport, { passive: true });
     window.visualViewport.addEventListener("scroll", SyncViewport, { passive: true });
-    SyncViewport();
 }
+window.addEventListener("resize", SyncViewport, { passive: true });
+window.addEventListener("orientationchange", SyncViewport, { passive: true });
+SyncViewport();
 
 /* Events */
 
@@ -2741,7 +2618,6 @@ document.addEventListener("keydown", function (e) {
     else if (!AuthContainer.hidden) {
         if (!AuthenticatedView.hidden) CloseSettings();
     } else if (!Lightbox.hidden) CloseLightbox();
-    else if (DrawerOpen) CloseDrawer();
     else if (!Menu.hidden) {
         var item = Menu.contains(document.activeElement) ? MenuItem : null;
         CloseMenu();
@@ -2758,12 +2634,9 @@ setInterval(RefreshTimes, 60000);
 ShowSignUp.addEventListener("click", function () { ShowView("SignUp"); });
 ShowSignIn.addEventListener("click", function () { ShowView("SignIn"); });
 
-ProfileSettingsButton.addEventListener("click", ToggleSettingsOptions);
-ProfileSettingsOption.addEventListener("click", OpenSettings);
+ProfileSettingsButton.addEventListener("click", OpenSettings);
 CloseProfileSettings.addEventListener("click", CloseSettings);
 ChatSignOutButton.addEventListener("click", SignOutUser);
-DrawerClose.addEventListener("click", CloseDrawer);
-DrawerBackdrop.addEventListener("click", CloseDrawer);
 
 SignUpForm.addEventListener("submit", SignUp);
 SignInForm.addEventListener("submit", SignIn);

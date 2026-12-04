@@ -97,7 +97,7 @@ textarea {
 }
 
 .Scroller {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
@@ -378,11 +378,10 @@ strong {
 }
 
 .Composer {
-    position: absolute;
+    position: relative;
     z-index: 5;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    flex: 0 0 auto;
+    width: 100%;
     padding: 0 16px calc(12px + env(safe-area-inset-bottom));
     background: #000;
 }
@@ -1155,10 +1154,6 @@ button:disabled {
         padding-left: 12px;
     }
 
-    .ChatContainer.KeyboardOpen .Composer {
-        padding-bottom: 10px;
-    }
-
     .AuthModal,
     .AvatarCropContent {
         padding: 24px 20px;
@@ -1224,166 +1219,3 @@ button:disabled {
     }
 }
 
-
-.DrawerBackdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    background: rgba(0, 0, 0, 0.58);
-    opacity: 0;
-    transition: opacity 200ms ease;
-}
-
-.DrawerBackdrop.Visible {
-    opacity: 1;
-}
-
-.SideDrawer {
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 41;
-    display: flex;
-    width: min(288px, 84vw);
-    flex-direction: column;
-    padding: max(18px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
-    background: #080808;
-    border-right: 1px solid #1b1b1b;
-    transform: translateX(-102%);
-    transition: transform 220ms cubic-bezier(0.2, 0.75, 0.25, 1);
-    touch-action: pan-y;
-    will-change: transform;
-}
-
-.SideDrawer.Open {
-    transform: translateX(0);
-}
-
-.DrawerHeader {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    min-height: 48px;
-    padding: 0 5px 12px;
-    border-bottom: 1px solid #191919;
-}
-
-.DrawerTitle {
-    color: #ededed;
-    font-size: 16px;
-    font-weight: 600;
-    letter-spacing: -0.25px;
-}
-
-.DrawerClose {
-    display: grid;
-    width: 38px;
-    height: 38px;
-    place-items: center;
-    border: 0;
-    background: transparent;
-    color: #777;
-}
-
-.DrawerClose:hover {
-    color: #ededed;
-}
-
-.DrawerClose svg,
-.DrawerAction svg {
-    width: 18px;
-    height: 18px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.DrawerActions {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding-top: 12px;
-}
-
-.DrawerAction {
-    display: flex;
-    width: 100%;
-    min-height: 46px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 0 10px;
-    border: 0;
-    background: transparent;
-    color: #d4d4d4;
-    font-size: 14px;
-    font-weight: 500;
-    text-align: left;
-}
-
-.DrawerAction svg {
-    color: #686868;
-    transition: transform 160ms ease;
-}
-
-.SettingsToggle[aria-expanded="true"] svg {
-    transform: rotate(90deg);
-}
-
-.DrawerAction:hover,
-.DrawerAction:focus-visible {
-    outline: none;
-    background: #141414;
-    color: #fff;
-}
-
-.SettingsOptions {
-    display: flex;
-    flex-direction: column;
-    margin: 1px 0 5px 10px;
-    padding-left: 10px;
-    border-left: 1px solid #242424;
-}
-
-.SettingsOption {
-    min-height: 42px;
-    padding: 0 12px;
-    border: 0;
-    background: transparent;
-    color: #a8a8a8;
-    font-size: 13px;
-    text-align: left;
-}
-
-.SettingsOption:hover,
-.SettingsOption:focus-visible {
-    outline: none;
-    background: #141414;
-    color: #ededed;
-}
-
-.SettingsOption.Danger {
-    color: #d58b8b;
-}
-
-.SettingsOption.Danger:hover,
-.SettingsOption.Danger:focus-visible {
-    color: #f0a0a0;
-}
-
-.DrawerBackdrop[hidden],
-.SideDrawer[hidden] {
-    display: none !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .SideDrawer,
-    .DrawerBackdrop {
-        transition: none;
-    }
-}
-
-body.DrawerVisible {
-    overscroll-behavior: none;
-}

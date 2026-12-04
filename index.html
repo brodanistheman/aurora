@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#000000">
 <title>Aurora</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,25 +18,13 @@
 </div>
 
 <div class="ChatContainer" id="ChatContainer" hidden>
-    <div class="DrawerBackdrop" id="DrawerBackdrop" hidden></div>
-    <aside class="SideDrawer" id="SideDrawer" aria-label="Main Menu" aria-hidden="true" hidden>
-        <div class="DrawerHeader">
-            <span class="DrawerTitle">Aurora</span>
-            <button class="DrawerClose" id="DrawerClose" type="button" aria-label="Close Menu">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-            </button>
+    <header class="ChatHeader">
+        <div class="ChatBrand"><h1>Aurora</h1></div>
+        <div class="ChatHeaderActions">
+            <button class="Button Secondary" id="ProfileSettingsButton" type="button">Settings</button>
+            <button class="Button Secondary" id="ChatSignOutButton" type="button">Sign Out</button>
         </div>
-        <div class="DrawerActions">
-            <button class="DrawerAction SettingsToggle" id="ProfileSettingsButton" type="button" aria-expanded="false" aria-controls="SettingsOptions">
-                <span>Settings</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
-            <div class="SettingsOptions" id="SettingsOptions" hidden>
-                <button class="SettingsOption" id="ProfileSettingsOption" type="button">Profile</button>
-                <button class="SettingsOption Danger" id="ChatSignOutButton" type="button">Sign Out</button>
-            </div>
-        </div>
-    </aside>
+    </header>
     <div class="Scroller" id="Scroller">
         <p class="ChatStatus" id="ChatStatus" role="status" hidden></p>
 
