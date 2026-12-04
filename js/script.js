@@ -277,7 +277,13 @@ function JumpTo(id) {
 
     if (el.classList.contains("Deferred")) RevealOlder();
 
-    el.scrollIntoView({ behavior: "instant", block: "center" });
+    var scroller = document.querySelector(".Scroller");
+    if (scroller) {
+        var itemRect = el.getBoundingClientRect();
+        var scrollerRect = scroller.getBoundingClientRect();
+        var targetTop = scroller.scrollTop + itemRect.top - scrollerRect.top - (scroller.clientHeight - el.offsetHeight) / 2;
+        scroller.scrollTo({ top: targetTop, behavior: "instant" });
+    }
     Stuck = IsAtBottom();
 
     clearTimeout(HighlightTimer);
@@ -2215,12 +2221,16 @@ function OpenSettings() {
     CloseLightbox();
     ResetProfileForm();
     ShowView("Authenticated");
+    ChatContainer.hidden = true;
+    AuthContainer.classList.add("SettingsPage");
     AuthContainer.hidden = false;
+    AuthContainer.scrollTop = 0;
 }
 
 function CloseSettings() {
     ResetProfileForm();
     AuthContainer.hidden = true;
+    AuthContainer.classList.remove("SettingsPage");
     ChatContainer.hidden = false;
     if (Stuck) ScrollToBottom();
 }

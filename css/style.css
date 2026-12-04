@@ -160,6 +160,10 @@ textarea {
     transition: none;
 }
 
+.Item.Highlight .Connector {
+    border-color: #777;
+}
+
 .Message {
     display: flex;
     align-items: flex-start;
@@ -366,16 +370,17 @@ strong {
     top: 10px;
     width: 29px;
     height: 12px;
-    border-left: 2px solid var(--thread-line);
-    border-top: 2px solid var(--thread-line);
+    border-left: 2px solid #666;
+    border-top: 2px solid #666;
     border-top-left-radius: 8px;
     pointer-events: none;
-    transition: border-color 140ms ease;
+    transition: none;
 }
 
-.Item.HasReply:has(.ReplyJump:hover) .Connector,
-.Item.Highlight .Connector {
-    border-color: rgba(237, 237, 237, 0.9);
+@media (hover: hover) {
+    .Item.HasReply:has(.ReplyJump:hover) .Connector {
+        border-color: #858585;
+    }
 }
 
 
@@ -813,6 +818,57 @@ button:disabled {
     background: rgba(0, 0, 0, 0.88);
 }
 
+.AuthContainer.SettingsPage {
+    display: block;
+    padding: 0;
+    background: #000;
+}
+
+.SettingsPage .AuthModal {
+    width: 100%;
+    max-width: 680px;
+    min-height: 100%;
+    margin: 0 auto;
+    padding: 40px 32px 64px;
+    border: 0;
+    background: transparent;
+}
+
+.SettingsPage .ModalHeader {
+    align-items: center;
+    padding: 0;
+    margin-bottom: 28px;
+}
+
+.SettingsPage .ModalClose {
+    position: static;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: auto;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #292929;
+    color: #b5b5b5;
+}
+
+.SettingsPage .ModalClose:hover {
+    border-color: #444;
+    background: #111;
+    color: var(--Text);
+}
+
+.SettingsPage .ModalClose span {
+    font-size: 13px;
+}
+
+.SettingsPage .ModalClose svg {
+    width: 17px;
+    height: 17px;
+}
+
 .AvatarCropModal {
     z-index: 20;
     background: rgba(0, 0, 0, 0.92);
@@ -1198,6 +1254,10 @@ button:disabled {
     .AuthModal,
     .AvatarCropContent {
         padding: 24px 20px;
+    }
+
+    .SettingsPage .AuthModal {
+        padding: 28px 20px 48px;
     }
 
     .ProfileAvatarSection {
