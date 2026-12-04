@@ -50,8 +50,9 @@ var ReplyBar = document.getElementById("ReplyBar");
 var Menu = document.getElementById("Menu");
 var SideDrawer = document.getElementById("SideDrawer");
 var DrawerBackdrop = document.getElementById("DrawerBackdrop");
-var DrawerEdge = document.getElementById("DrawerEdge");
 var DrawerClose = document.getElementById("DrawerClose");
+var SettingsOptions = document.getElementById("SettingsOptions");
+var ProfileSettingsOption = document.getElementById("ProfileSettingsOption");
 
 var ProfileSettingsButton = document.getElementById("ProfileSettingsButton");
 var ChatSignOutButton = document.getElementById("ChatSignOutButton");
@@ -1183,6 +1184,13 @@ function ContinueQuote() {
 
 var DrawerGesture = null;
 var DrawerOpen = false;
+var SettingsExpanded = false;
+
+function ToggleSettingsOptions() {
+    SettingsExpanded = !SettingsExpanded;
+    SettingsOptions.hidden = !SettingsExpanded;
+    ProfileSettingsButton.setAttribute("aria-expanded", String(SettingsExpanded));
+}
 
 function OpenDrawer() {
     if (ChatContainer.hidden || DrawerOpen) return;
@@ -1201,6 +1209,9 @@ function OpenDrawer() {
 function CloseDrawer() {
     if (!DrawerOpen) return;
     DrawerOpen = false;
+    SettingsExpanded = false;
+    SettingsOptions.hidden = true;
+    ProfileSettingsButton.setAttribute("aria-expanded", "false");
     SideDrawer.classList.remove("Open");
     DrawerBackdrop.classList.remove("Visible");
     SideDrawer.setAttribute("aria-hidden", "true");
@@ -1215,9 +1226,11 @@ function CloseDrawer() {
 
 function HandleDrawerPointerDown(event) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    var fromEdge = event.target === DrawerEdge || event.clientX <= 18;
+    if (ChatContainer.hidden || Menu.contains(event.target)) return;
+
     var fromDrawer = DrawerOpen && SideDrawer.contains(event.target);
-    if (!fromEdge && !fromDrawer) return;
+    if (!fromDrawer && event.target.closest("button, input, textarea, select, a, .Lightbox")) return;
+
     DrawerGesture = {
         id: event.pointerId,
         startX: event.clientX,
@@ -2634,15 +2647,22 @@ var ViewportFrame = 0;
 function ApplyViewport() {
     ViewportFrame = 0;
     var viewport = window.visualViewport;
+
     if (!viewport) {
-        ChatContainer.style.setProperty("--KeyboardInset", "0px");
+        ChatContainer.style.setProperty("--ViewportTop", "0px");
+        ChatContainer.style.setProperty("--ViewportHeight", "100dvh");
+        ChatContainer.classList.remove("KeyboardOpen");
+        SyncComposerSpace();
         return;
     }
 
     var layoutHeight = document.documentElement.clientHeight || window.innerHeight;
     var visibleBottom = viewport.height + viewport.offsetTop;
     var keyboardInset = Math.max(0, layoutHeight - visibleBottom);
-    ChatContainer.style.setProperty("--KeyboardInset", Math.round(keyboardInset) + "px");
+
+    ChatContainer.style.setProperty("--ViewportTop", Math.round(viewport.offsetTop) + "px");
+    ChatContainer.style.setProperty("--ViewportHeight", Math.round(viewport.height) + "px");
+    ChatContainer.classList.toggle("KeyboardOpen", keyboardInset > 120);
     SyncComposerSpace();
 }
 
@@ -2738,7 +2758,8 @@ setInterval(RefreshTimes, 60000);
 ShowSignUp.addEventListener("click", function () { ShowView("SignUp"); });
 ShowSignIn.addEventListener("click", function () { ShowView("SignIn"); });
 
-ProfileSettingsButton.addEventListener("click", OpenSettings);
+ProfileSettingsButton.addEventListener("click", ToggleSettingsOptions);
+ProfileSettingsOption.addEventListener("click", OpenSettings);
 CloseProfileSettings.addEventListener("click", CloseSettings);
 ChatSignOutButton.addEventListener("click", SignOutUser);
 DrawerClose.addEventListener("click", CloseDrawer);

@@ -27,18 +27,16 @@
             </button>
         </div>
         <div class="DrawerActions">
-            <button class="DrawerAction" id="ProfileSettingsButton" type="button">
-                <span>Profile Settings</span>
+            <button class="DrawerAction SettingsToggle" id="ProfileSettingsButton" type="button" aria-expanded="false" aria-controls="SettingsOptions">
+                <span>Settings</span>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
             </button>
-            <button class="DrawerAction Danger" id="ChatSignOutButton" type="button">
-                <span>Sign Out</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
+            <div class="SettingsOptions" id="SettingsOptions" hidden>
+                <button class="SettingsOption" id="ProfileSettingsOption" type="button">Profile</button>
+                <button class="SettingsOption Danger" id="ChatSignOutButton" type="button">Sign Out</button>
+            </div>
         </div>
     </aside>
-    <div class="DrawerEdge" id="DrawerEdge" aria-hidden="true"></div>
-
     <div class="Scroller" id="Scroller">
         <p class="ChatStatus" id="ChatStatus" role="status" hidden></p>
 
@@ -201,15 +199,15 @@
                         <span class="ProfileAvatarFallback" aria-hidden="true">A</span>
                     </div>
                     <div class="ProfileAvatarDetails">
-                        <span class="ProfileAvatarLabel">Profile Picture</span>
-                        <span class="ProfileAvatarHint">Choose An Image And Adjust Its Crop</span>
+                        <span class="ProfileAvatarLabel">Avatar</span>
+                        <span class="ProfileAvatarHint">Choose An Image, Then Adjust Its Position And Zoom</span>
                         <input
                             id="ProfileAvatarFile"
                             class="ProfileAvatarFile"
                             type="file"
                             accept="image/jpeg,image/png,image/webp,image/gif"
                         >
-                        <label class="Button Secondary ProfileAvatarButton" for="ProfileAvatarFile">Choose Image</label>
+                        <label class="Button Secondary ProfileAvatarButton" for="ProfileAvatarFile">Upload Image</label>
                     </div>
                 </div>
 
