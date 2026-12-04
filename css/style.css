@@ -161,7 +161,7 @@ textarea {
 }
 
 .Item.Highlight .Connector {
-    border-color: #777;
+    border-color: #707070;
 }
 
 .Message {
@@ -379,7 +379,7 @@ strong {
 
 @media (hover: hover) {
     .Item.HasReply:has(.ReplyJump:hover) .Connector {
-        border-color: #858585;
+        border-color: #707070;
     }
 }
 
