@@ -366,16 +366,11 @@ strong {
     top: 10px;
     width: 29px;
     height: 12px;
-    border-left: 2px solid var(--thread-line);
-    border-top: 2px solid var(--thread-line);
+    border-left: 2px solid #666;
+    border-top: 2px solid #666;
     border-top-left-radius: 8px;
     pointer-events: none;
-    transition: border-color 140ms ease;
-}
-
-.Item.HasReply:has(.ReplyJump:hover) .Connector,
-.Item.Highlight .Connector {
-    border-color: rgba(237, 237, 237, 0.9);
+    transition: none;
 }
 
 
