@@ -18,16 +18,26 @@
 </div>
 
 <div class="ChatContainer" id="ChatContainer" hidden>
-    <header class="ChatHeader" id="ChatHeader">
-        <div class="ChatBrand">
-            <h1>Aurora</h1>
+    <div class="DrawerBackdrop" id="DrawerBackdrop" hidden></div>
+    <aside class="SideDrawer" id="SideDrawer" aria-label="Main Menu" aria-hidden="true" hidden>
+        <div class="DrawerHeader">
+            <span class="DrawerTitle">Aurora</span>
+            <button class="DrawerClose" id="DrawerClose" type="button" aria-label="Close Menu">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
         </div>
-
-        <div class="ChatHeaderActions">
-            <button id="ProfileSettingsButton" class="Button Secondary" type="button">Profile Settings</button>
-            <button id="ChatSignOutButton" class="Button Secondary" type="button">Sign Out</button>
+        <div class="DrawerActions">
+            <button class="DrawerAction" id="ProfileSettingsButton" type="button">
+                <span>Profile Settings</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <button class="DrawerAction Danger" id="ChatSignOutButton" type="button">
+                <span>Sign Out</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
         </div>
-    </header>
+    </aside>
+    <div class="DrawerEdge" id="DrawerEdge" aria-hidden="true"></div>
 
     <div class="Scroller" id="Scroller">
         <p class="ChatStatus" id="ChatStatus" role="status" hidden></p>
@@ -188,15 +198,19 @@
                             draggable="false"
                             hidden
                         >
+                        <span class="ProfileAvatarFallback" aria-hidden="true">A</span>
                     </div>
-
-                    <input
-                        id="ProfileAvatarFile"
-                        class="ProfileAvatarFile"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,image/gif"
-                    >
-                    <label class="Button Secondary ProfileAvatarButton" for="ProfileAvatarFile">Change Picture</label>
+                    <div class="ProfileAvatarDetails">
+                        <span class="ProfileAvatarLabel">Profile Picture</span>
+                        <span class="ProfileAvatarHint">Choose An Image And Adjust Its Crop</span>
+                        <input
+                            id="ProfileAvatarFile"
+                            class="ProfileAvatarFile"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/gif"
+                        >
+                        <label class="Button Secondary ProfileAvatarButton" for="ProfileAvatarFile">Choose Image</label>
+                    </div>
                 </div>
 
                 <div class="FormField">

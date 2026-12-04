@@ -45,8 +45,13 @@ var ChatStatus = document.getElementById("ChatStatus");
 var Page = document.getElementById("Page");
 var Notice = document.getElementById("Notice");
 var Input = document.getElementById("Input");
+var Composer = document.querySelector(".Composer");
 var ReplyBar = document.getElementById("ReplyBar");
 var Menu = document.getElementById("Menu");
+var SideDrawer = document.getElementById("SideDrawer");
+var DrawerBackdrop = document.getElementById("DrawerBackdrop");
+var DrawerEdge = document.getElementById("DrawerEdge");
+var DrawerClose = document.getElementById("DrawerClose");
 
 var ProfileSettingsButton = document.getElementById("ProfileSettingsButton");
 var ChatSignOutButton = document.getElementById("ChatSignOutButton");
@@ -433,7 +438,10 @@ function DrawPreview(reply, id) {
         text.appendChild(name);
         var snippet = document.createElement("span");
         snippet.className = "ReplySnippet ReplyJump";
-        snippet.addEventListener("click", function () { JumpTo(id); });
+        snippet.addEventListener("click", function () {
+            JumpTo(id);
+            if (document.activeElement === snippet) snippet.blur();
+        });
         var preview = ShownText(target).replace(/^> /gm, "").replace(/^- /gm, "");
         if (preview) {
             WriteInline(snippet, preview, true);
@@ -854,6 +862,19 @@ if ("ResizeObserver" in window) {
     SizeWatcher.observe(Scroller);
 }
 
+function SyncComposerSpace() {
+    if (!Composer || !Scroller) return;
+    Scroller.style.paddingBottom = (Composer.offsetHeight + 20) + "px";
+}
+
+if ("ResizeObserver" in window) {
+    var ComposerWatcher = new ResizeObserver(SyncComposerSpace);
+    ComposerWatcher.observe(Composer);
+} else {
+    window.addEventListener("resize", SyncComposerSpace);
+}
+SyncComposerSpace();
+
 /* Composer */
 
 var NoticeTimer;
@@ -1157,6 +1178,93 @@ function ContinueQuote() {
     }
     return true;
 }
+
+/* Main navigation drawer */
+
+var DrawerGesture = null;
+var DrawerOpen = false;
+
+function OpenDrawer() {
+    if (ChatContainer.hidden || DrawerOpen) return;
+    CloseMenu();
+    DrawerOpen = true;
+    SideDrawer.hidden = false;
+    DrawerBackdrop.hidden = false;
+    SideDrawer.setAttribute("aria-hidden", "false");
+    requestAnimationFrame(function () {
+        SideDrawer.classList.add("Open");
+        DrawerBackdrop.classList.add("Visible");
+    });
+    document.body.classList.add("DrawerVisible");
+}
+
+function CloseDrawer() {
+    if (!DrawerOpen) return;
+    DrawerOpen = false;
+    SideDrawer.classList.remove("Open");
+    DrawerBackdrop.classList.remove("Visible");
+    SideDrawer.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("DrawerVisible");
+    setTimeout(function () {
+        if (!DrawerOpen) {
+            SideDrawer.hidden = true;
+            DrawerBackdrop.hidden = true;
+        }
+    }, 250);
+}
+
+function HandleDrawerPointerDown(event) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    var fromEdge = event.target === DrawerEdge || event.clientX <= 18;
+    var fromDrawer = DrawerOpen && SideDrawer.contains(event.target);
+    if (!fromEdge && !fromDrawer) return;
+    DrawerGesture = {
+        id: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        lastX: event.clientX,
+        fromDrawer: fromDrawer,
+        tracking: false
+    };
+}
+
+function HandleDrawerPointerMove(event) {
+    if (!DrawerGesture || DrawerGesture.id !== event.pointerId) return;
+    var dx = event.clientX - DrawerGesture.startX;
+    var dy = event.clientY - DrawerGesture.startY;
+    if (!DrawerGesture.tracking && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        DrawerGesture.tracking = true;
+    }
+    if (!DrawerGesture.tracking) return;
+    DrawerGesture.lastX = event.clientX;
+    if (DrawerGesture.fromDrawer && dx < 0) {
+        SideDrawer.style.transition = "none";
+        SideDrawer.style.transform = "translateX(" + Math.max(-SideDrawer.offsetWidth, dx) + "px)";
+    } else if (!DrawerGesture.fromDrawer && dx > 0) {
+        OpenDrawer();
+        SideDrawer.style.transition = "none";
+        SideDrawer.style.transform = "translateX(" + Math.min(0, dx - SideDrawer.offsetWidth) + "px)";
+    }
+}
+
+function HandleDrawerPointerEnd(event) {
+    if (!DrawerGesture || DrawerGesture.id !== event.pointerId) return;
+    var gesture = DrawerGesture;
+    DrawerGesture = null;
+    if (!gesture.tracking) return;
+    SideDrawer.style.transition = "";
+    SideDrawer.style.transform = "";
+    var distance = event.clientX - gesture.startX;
+    if (gesture.fromDrawer && distance < -70) CloseDrawer();
+    else if (!gesture.fromDrawer && distance > 70) OpenDrawer();
+    else if (gesture.fromDrawer) OpenDrawer();
+    else CloseDrawer();
+}
+
+document.addEventListener("pointerdown", HandleDrawerPointerDown, { passive: true });
+document.addEventListener("pointermove", HandleDrawerPointerMove, { passive: true });
+document.addEventListener("pointerup", HandleDrawerPointerEnd, { passive: true });
+document.addEventListener("pointercancel", HandleDrawerPointerEnd, { passive: true });
 
 /* Context menu */
 
@@ -1495,9 +1603,6 @@ function SettlePage(page, documents) {
     UpdateStatus();
 
     if (PendingJump) ContinueJump();
-    else if (Scroller.scrollHeight <= Scroller.clientHeight + 100 && HasMoreMessages) {
-        LoadOlderMessages();
-    }
 }
 
 function WatchPage(after) {
@@ -2210,6 +2315,7 @@ function ResetProfileForm() {
 }
 
 function OpenSettings() {
+    CloseDrawer();
     CloseMenu();
     CloseLightbox();
     ResetProfileForm();
@@ -2489,6 +2595,7 @@ function SaveProfile(e) {
 }
 
 function SignOutUser() {
+    CloseDrawer();
     SetButtonState(ChatSignOutButton, true, "Signing Out...");
     StopPresence();
 
@@ -2503,6 +2610,7 @@ function SignOutUser() {
 }
 
 function HandleSignedOut() {
+    CloseDrawer();
     StopPresence();
 
     CurrentUser = null;
@@ -2525,16 +2633,17 @@ var ViewportFrame = 0;
 
 function ApplyViewport() {
     ViewportFrame = 0;
-
     var viewport = window.visualViewport;
     if (!viewport) {
-        ChatContainer.style.removeProperty("--ViewportHeight");
-        ChatContainer.style.removeProperty("--ViewportTop");
+        ChatContainer.style.setProperty("--KeyboardInset", "0px");
         return;
     }
 
-    ChatContainer.style.setProperty("--ViewportHeight", Math.max(0, Math.round(viewport.height)) + "px");
-    ChatContainer.style.setProperty("--ViewportTop", Math.max(0, Math.round(viewport.offsetTop)) + "px");
+    var layoutHeight = document.documentElement.clientHeight || window.innerHeight;
+    var visibleBottom = viewport.height + viewport.offsetTop;
+    var keyboardInset = Math.max(0, layoutHeight - visibleBottom);
+    ChatContainer.style.setProperty("--KeyboardInset", Math.round(keyboardInset) + "px");
+    SyncComposerSpace();
 }
 
 function SyncViewport() {
@@ -2612,6 +2721,7 @@ document.addEventListener("keydown", function (e) {
     else if (!AuthContainer.hidden) {
         if (!AuthenticatedView.hidden) CloseSettings();
     } else if (!Lightbox.hidden) CloseLightbox();
+    else if (DrawerOpen) CloseDrawer();
     else if (!Menu.hidden) {
         var item = Menu.contains(document.activeElement) ? MenuItem : null;
         CloseMenu();
@@ -2631,6 +2741,8 @@ ShowSignIn.addEventListener("click", function () { ShowView("SignIn"); });
 ProfileSettingsButton.addEventListener("click", OpenSettings);
 CloseProfileSettings.addEventListener("click", CloseSettings);
 ChatSignOutButton.addEventListener("click", SignOutUser);
+DrawerClose.addEventListener("click", CloseDrawer);
+DrawerBackdrop.addEventListener("click", CloseDrawer);
 
 SignUpForm.addEventListener("submit", SignUp);
 SignInForm.addEventListener("submit", SignIn);

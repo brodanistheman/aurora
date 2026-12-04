@@ -7,7 +7,7 @@
     --Border: #222;
     --Text: #ededed;
     --Muted: #858585;
-    --ControlHeight: 40px;
+    --ControlHeight: 48px;
     --Space: 24px;
     --ModalWidth: 400px;
     color-scheme: dark;
@@ -370,8 +370,14 @@ strong {
     pointer-events: none;
 }
 
-.Item:has(.ReplyJump:hover) .Connector {
-    border-color: rgba(136, 136, 136, 0.8);
+@media (hover: hover) and (pointer: fine) {
+    .Item:has(.ReplyJump:hover) .Connector {
+        border-color: rgba(136, 136, 136, 0.8);
+    }
+}
+
+.ReplyJump:active {
+    color: #ededed;
 }
 
 .Item:last-child {
@@ -379,9 +385,15 @@ strong {
 }
 
 .Composer {
-    flex-shrink: 0;
+    position: absolute;
+    z-index: 5;
+    right: 0;
+    bottom: var(--KeyboardInset, 0px);
+    left: 0;
     padding: 0 16px calc(16px + env(safe-area-inset-bottom));
     background: #000;
+    transform: translateZ(0);
+    will-change: bottom;
 }
 
 .Field {
@@ -392,7 +404,8 @@ strong {
     display: block;
     width: 100%;
     max-height: 137px;
-    padding: 16px;
+    min-height: 56px;
+    padding: 17px 18px;
     border: 0;
     border-radius: 0;
     outline: none;
@@ -708,12 +721,11 @@ button:disabled {
 
 .ChatContainer {
     position: fixed;
-    inset: var(--ViewportTop, 0px) 0 auto;
+    inset: 0;
     display: flex;
     flex-direction: column;
     width: 100%;
-    height: var(--ViewportHeight, 100vh);
-    height: var(--ViewportHeight, 100dvh);
+    height: 100vh;
     overflow: hidden;
     transform: none;
     contain: layout size;
@@ -782,11 +794,11 @@ button:disabled {
 .AvatarCropContent {
     position: relative;
     width: 100%;
-    max-width: var(--ModalWidth);
+    max-width: 440px;
     margin: auto;
-    padding: var(--Space);
-    border: 1px solid var(--Border);
-    background: var(--Surface);
+    padding: 30px;
+    border: 1px solid #252525;
+    background: #090909;
 }
 
 .AuthView,
@@ -877,9 +889,9 @@ button:disabled {
 
 .FormField input {
     width: 100%;
-    height: var(--ControlHeight);
-    padding: 0 12px;
-    border: 1px solid var(--Border);
+    height: 52px;
+    padding: 0 15px;
+    border: 1px solid #292929;
     border-radius: 0;
     outline: none;
     background: var(--Field);
@@ -931,16 +943,18 @@ button:disabled {
 }
 
 .ProfileAvatarSection {
-    position: relative;
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 18px;
+    padding: 18px;
+    background: #101010;
 }
 
 .ProfileAvatarFrame {
-    flex: 0 0 64px;
-    width: 64px;
-    height: 64px;
+    position: relative;
+    flex: 0 0 76px;
+    width: 76px;
+    height: 76px;
     overflow: hidden;
     border-radius: 50%;
     background: var(--Raised);
@@ -961,6 +975,42 @@ button:disabled {
     -webkit-user-drag: none;
 }
 
+.ProfileAvatarFallback {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #777;
+    font-size: 25px;
+    font-weight: 500;
+    pointer-events: none;
+}
+
+.ProfileAvatarFrame:has(.ProfileAvatarPreview:not([hidden])) .ProfileAvatarFallback {
+    display: none;
+}
+
+.ProfileAvatarDetails {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+}
+
+.ProfileAvatarLabel {
+    color: var(--Text);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.ProfileAvatarHint {
+    color: var(--Muted);
+    font-size: 12px;
+    line-height: 17px;
+}
+
 .ProfileAvatarFile {
     position: absolute;
     width: 1px;
@@ -970,7 +1020,9 @@ button:disabled {
 }
 
 .ProfileAvatarButton {
-    flex: 1;
+    height: 42px;
+    margin-top: 7px;
+    padding: 0 15px;
 }
 
 .AvatarCropViewport {
@@ -1091,18 +1143,29 @@ button:disabled {
         --Space: 20px;
     }
 
-    .ChatHeader {
-        padding-right: 16px;
-        padding-left: 16px;
-    }
-
-    .ChatHeader .Button {
-        padding: 0 12px;
-        font-size: 12px;
-    }
-
     .FormField input {
         font-size: 16px;
+    }
+
+    .Composer {
+        padding-right: 12px;
+        padding-left: 12px;
+    }
+
+    .AuthModal,
+    .AvatarCropContent {
+        padding: 24px 20px;
+    }
+
+    .ProfileAvatarSection {
+        gap: 14px;
+        padding: 15px;
+    }
+
+    .ProfileAvatarFrame {
+        flex-basis: 68px;
+        width: 68px;
+        height: 68px;
     }
 }
 
@@ -1134,20 +1197,6 @@ button:disabled {
 }
 
 @media (max-width: 380px) {
-    .ChatHeader {
-        gap: 10px;
-    }
-
-    .ChatHeaderActions {
-        gap: 6px;
-    }
-
-    .ChatHeader .Button {
-        padding-right: 8px;
-        padding-left: 8px;
-        font-size: 11px;
-    }
-
     .Page {
         padding-right: 16px;
         padding-left: 16px;
@@ -1157,4 +1206,146 @@ button:disabled {
         padding-right: 10px;
         padding-left: 10px;
     }
+}
+
+
+.DrawerBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(0, 0, 0, 0.62);
+    opacity: 0;
+    transition: opacity 220ms ease;
+}
+
+.DrawerBackdrop.Visible {
+    opacity: 1;
+}
+
+.SideDrawer {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 41;
+    display: flex;
+    width: min(320px, 86vw);
+    flex-direction: column;
+    padding: max(22px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+    background: #0b0b0b;
+    border-right: 1px solid #242424;
+    transform: translateX(-102%);
+    transition: transform 240ms cubic-bezier(0.2, 0.75, 0.25, 1);
+    touch-action: pan-y;
+    will-change: transform;
+}
+
+.SideDrawer.Open {
+    transform: translateX(0);
+}
+
+.DrawerHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 54px;
+    padding: 0 2px 18px;
+    border-bottom: 1px solid #222;
+}
+
+.DrawerTitle {
+    color: #ededed;
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.4px;
+}
+
+.DrawerClose {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    color: #888;
+}
+
+.DrawerClose:hover {
+    background: #1a1a1a;
+    color: #ededed;
+}
+
+.DrawerClose svg,
+.DrawerAction svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.DrawerActions {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 18px;
+}
+
+.DrawerAction {
+    display: flex;
+    width: 100%;
+    min-height: 52px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 0 13px;
+    border: 0;
+    background: transparent;
+    color: #dcdcdc;
+    font-size: 14px;
+    font-weight: 500;
+    text-align: left;
+}
+
+.DrawerAction svg {
+    color: #777;
+}
+
+.DrawerAction:hover,
+.DrawerAction:focus-visible {
+    outline: none;
+    background: #1a1a1a;
+    color: #fff;
+}
+
+.DrawerAction.Danger {
+    color: #e38a8a;
+}
+
+.DrawerAction.Danger svg {
+    color: #b66c6c;
+}
+
+.DrawerEdge {
+    position: fixed;
+    z-index: 39;
+    inset: 0 auto 0 0;
+    width: 18px;
+    touch-action: pan-y;
+}
+
+.DrawerBackdrop[hidden],
+.SideDrawer[hidden] {
+    display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .SideDrawer,
+    .DrawerBackdrop {
+        transition: none;
+    }
+}
+
+body.DrawerVisible {
+    overscroll-behavior: none;
 }
