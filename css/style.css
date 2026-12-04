@@ -370,6 +370,12 @@ strong {
     border-top: 2px solid var(--thread-line);
     border-top-left-radius: 8px;
     pointer-events: none;
+    transition: border-color 140ms ease;
+}
+
+.Item.HasReply:has(.ReplyJump:hover) .Connector,
+.Item.Highlight .Connector {
+    border-color: rgba(237, 237, 237, 0.9);
 }
 
 
@@ -743,7 +749,42 @@ button:disabled {
 
 .ChatHeaderActions {
     display: flex;
-    gap: 8px;
+    align-items: center;
+    gap: 6px;
+}
+
+.ChatHeaderActions .HeaderAction {
+    height: 34px;
+    min-height: 34px;
+    padding: 0 10px;
+    gap: 7px;
+    font-size: 12px;
+}
+
+.ChatHeaderActions .HeaderAction svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.ChatHeaderActions .HeaderAction:disabled {
+    opacity: 0.65;
+}
+
+@media (max-width: 480px) {
+    .ChatHeaderActions .HeaderAction {
+        height: 32px;
+        min-height: 32px;
+        padding: 0 8px;
+        gap: 5px;
+        font-size: 11px;
+    }
 }
 
 .ChatStatus {

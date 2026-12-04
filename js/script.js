@@ -2490,7 +2490,9 @@ function SaveProfile(e) {
 }
 
 function SignOutUser() {
-    SetButtonState(ChatSignOutButton, true, "Signing Out...");
+    ChatSignOutButton.disabled = true;
+    ChatSignOutButton.setAttribute("aria-label", "Signing Out");
+    ChatSignOutButton.querySelector("span").textContent = "Signing Out";
     StopPresence();
 
     signOut(Auth)
@@ -2499,7 +2501,9 @@ function SignOutUser() {
             if (CurrentUser && !Input.disabled) StartPresence(CurrentUser);
         })
         .finally(function () {
-            SetButtonState(ChatSignOutButton, false, "Sign Out");
+            ChatSignOutButton.disabled = false;
+            ChatSignOutButton.setAttribute("aria-label", "Sign Out");
+            ChatSignOutButton.querySelector("span").textContent = "Sign Out";
         });
 }
 
