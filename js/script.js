@@ -175,7 +175,7 @@ function Icon(name) {
 function GetProfileFallback(uid) {
     return {
         Username: "Unknown",
-        DisplayName: "Unknown User",
+        DisplayName: "Account Deleted",
         AvatarUrl: "",
         Uid: uid
     };
@@ -184,7 +184,7 @@ function GetProfileFallback(uid) {
 function GetUser(uid) {
     var profile = ProfileCache.get(uid) || GetProfileFallback(uid);
     return {
-        name: profile.DisplayName || profile.Username || "Unknown User",
+        name: profile.DisplayName || profile.Username || "Account Deleted",
         avatar: profile.AvatarUrl || ""
     };
 }
