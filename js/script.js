@@ -174,7 +174,7 @@ function Icon(name) {
 
 function GetProfileFallback(uid) {
     return {
-        Username: "Unknown",
+        Username: "Account Deleted",
         DisplayName: "Account Deleted",
         AvatarUrl: "",
         Uid: uid
