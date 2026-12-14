@@ -158,8 +158,6 @@ var CropOffsetY = 0;
 var CropPointers = new Map();
 var CropBackdropPressed = false;
 
-/* Icons, users and avatars */
-
 var Icons = {
     reply:    '<path d="M20 20v-7a4 4 0 0 0-4-4H4"/><path d="M9 14 4 9l5-5"/>',
     pencil:   '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
@@ -182,10 +180,12 @@ function GetProfileFallback(uid) {
 }
 
 function GetUser(uid) {
-    var profile = ProfileCache.get(uid) || GetProfileFallback(uid);
+    var profile = ProfileCache.get(uid);
     return {
-        name: profile.DisplayName || profile.Username || "Account Deleted",
-        avatar: profile.AvatarUrl || ""
+        name: profile
+            ? profile.DisplayName || profile.Username || "Account Unknown"
+            : "Account Unknown",
+        avatar: profile ? profile.AvatarUrl || "" : ""
     };
 }
 
@@ -220,13 +220,18 @@ function EnsureProfileListener(uid) {
     var unsubscribe = onSnapshot(
         doc(Db, "Profiles", uid),
         function (snapshot) {
-            ProfileCache.set(uid, snapshot.exists()
-                ? Object.assign({}, snapshot.data(), { Uid: uid })
-                : GetProfileFallback(uid));
-            UpdateMessageProfiles(uid);
+            if (snapshot.exists()) {
+                ProfileCache.set(uid, Object.assign({}, snapshot.data(), { Uid: uid }));
+                UpdateMessageProfiles(uid);
+                return;
+            }
+
+            if (!snapshot.metadata.fromCache) {
+                ProfileCache.set(uid, GetProfileFallback(uid));
+                UpdateMessageProfiles(uid);
+            }
         },
         function () {
-            if (!ProfileCache.has(uid)) ProfileCache.set(uid, GetProfileFallback(uid));
             UpdateMessageProfiles(uid);
         }
     );
@@ -257,8 +262,6 @@ function UpdateMessageProfiles(uid) {
         if (ReplyingTo !== null) DrawBar();
     });
 }
-
-/* Jumping */
 
 var HighlightTimer;
 
@@ -315,8 +318,6 @@ function ContinueJump() {
     PendingJump.pages++;
     LoadOlderMessages();
 }
-
-/* Text formatting */
 
 var InlineStyle = /\*\*\*(?=[^\s*])(.*?[^\s*])\*\*\*|\*\*(?=\S)(.*?\S)\*\*(?!\*)|\*(?=[^\s*])(.*?[^\s*])\*(?!\*)|__(?=[^\s_])(.*?[^\s_])__(?!_)|~~(?=[^\s~])(.*?[^\s~])~~(?!~)/;
 
@@ -408,8 +409,6 @@ function WriteText(el, text) {
     });
 }
 
-/* Reply previews */
-
 function Find(id) {
     return ById[id] || Parents[id] || null;
 }
@@ -469,8 +468,6 @@ function RefreshPreviews(id) {
         DrawPreview(reply, id);
     });
 }
-
-/* Media */
 
 function AddMedia(content, el) {
     content.appendChild(el);
@@ -598,8 +595,6 @@ function DrawGif(content, m) {
         })
         .catch(restore);
 }
-
-/* Messages */
 
 function DrawText(el, m) {
     el.textContent = "";
@@ -787,8 +782,6 @@ function RemoveMessage(id, deleted) {
     RefreshPreviews(id);
 }
 
-/* Scrolling */
-
 var Anchor = null;
 
 function IsAtBottom() {
@@ -863,8 +856,6 @@ if ("ResizeObserver" in window) {
     SizeWatcher.observe(Page);
     SizeWatcher.observe(Scroller);
 }
-
-/* Composer */
 
 var NoticeTimer;
 
@@ -1064,8 +1055,6 @@ function CopyText(text) {
     else fallback();
 }
 
-/* Speech */
-
 var SpeechUtterance = null;
 var SpeechId = null;
 var SpeechVoice = null;
@@ -1168,8 +1157,6 @@ function ContinueQuote() {
     return true;
 }
 
-/* Context menu */
-
 var MenuItem = null;
 
 Menu.addEventListener("wheel", function (event) {
@@ -1179,7 +1166,6 @@ Menu.addEventListener("wheel", function (event) {
 Menu.addEventListener("touchmove", function (event) {
     event.stopPropagation();
 }, { passive: true });
-
 
 function CloseMenu() {
     Menu.hidden = true;
@@ -1270,8 +1256,6 @@ document.addEventListener("contextmenu", function (e) {
     }
 });
 
-/* Touch gestures */
-
 var PressTimer;
 var Press = null;
 var LongPressMs = 450;
@@ -1315,8 +1299,6 @@ document.addEventListener("touchend", function (e) {
 });
 
 document.addEventListener("touchcancel", CancelPress);
-
-/* Lightbox */
 
 var Lightbox = document.createElement("div");
 Lightbox.className = "Lightbox";
@@ -1371,8 +1353,6 @@ function CloseLightbox() {
     Lightbox.hidden = true;
     Lightbox.textContent = "";
 }
-
-/* Chat data */
 
 function IsMessageId(value) {
     return typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
@@ -1599,8 +1579,6 @@ function SetChatAvailable(available) {
     Input.disabled = !available;
 }
 
-/* Presence */
-
 function SetPresenceStatus(status) {
     if (
         !PresenceConnectionRef ||
@@ -1780,8 +1758,6 @@ function StopPresence() {
         RemoveDatabaseValue(previous).catch(function () {});
     }
 }
-
-/* Avatar cropping */
 
 function SetAvatarPreview(url) {
     ProfileAvatarPreview.onerror = function () {
@@ -2094,8 +2070,6 @@ function SaveCroppedAvatar() {
     }
 }
 
-/* Accounts and profiles */
-
 function ShowView(view) {
     SignInView.hidden = view !== "SignIn";
     SignUpView.hidden = view !== "SignUp";
@@ -2123,6 +2097,7 @@ function GetAuthMessage(code) {
         "auth/email-already-in-use": "This Email Address Is Already Registered.",
         "auth/invalid-email": "Please Enter A Valid Email Address.",
         "auth/invalid-credential": "The Email Or Password Is Incorrect.",
+        "auth/invalid-login-credentials": "The Email Or Password Is Incorrect.",
         "auth/user-not-found": "No Account Was Found With This Email.",
         "auth/wrong-password": "The Password Is Incorrect.",
         "auth/weak-password": "Your Password Is Too Weak.",
@@ -2399,7 +2374,12 @@ function SignIn(e) {
     signInWithEmailAndPassword(Auth, email, password)
         .then(function () { SignInForm.reset(); })
         .catch(function (error) {
-            var incorrect = ["auth/user-not-found", "auth/wrong-password", "auth/invalid-credential"];
+            var incorrect = [
+                "auth/user-not-found",
+                "auth/wrong-password",
+                "auth/invalid-credential",
+                "auth/invalid-login-credentials"
+            ];
 
             SignInMessage.textContent = incorrect.indexOf(error.code) !== -1
                 ? "The Email Or Password Is Incorrect."
@@ -2534,8 +2514,6 @@ function HandleSignedOut() {
     HideLoading();
 }
 
-/* Mobile viewport and keyboard */
-
 var ViewportFrame = 0;
 
 function ApplyViewport() {
@@ -2567,8 +2545,6 @@ if (window.visualViewport) {
 window.addEventListener("resize", SyncViewport, { passive: true });
 window.addEventListener("orientationchange", SyncViewport, { passive: true });
 SyncViewport();
-
-/* Events */
 
 Input.addEventListener("input", ResizeInput);
 
