@@ -2642,6 +2642,34 @@ function HandleSignedOut() {
 }
 
 var ViewportFrame = 0;
+var IsIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+var PredictedHeight = 0;
+var PredictTimer = null;
+var KeyboardClosing = false;
+var ClosingTimer = null;
+
+function ClearClosing() {
+    clearTimeout(ClosingTimer);
+    KeyboardClosing = false;
+}
+
+function KeyboardKey() {
+    return "AuroraKeyboard:" + (window.innerWidth > window.innerHeight ? "Landscape" : "Portrait");
+}
+
+function ReadKeyboardHeight() {
+    try { return Number(localStorage.getItem(KeyboardKey())) || 0; } catch (error) { return 0; }
+}
+
+function SaveKeyboardHeight(height) {
+    try { localStorage.setItem(KeyboardKey(), String(Math.round(height))); } catch (error) {}
+}
+
+function ClearPrediction() {
+    clearTimeout(PredictTimer);
+    PredictedHeight = 0;
+}
 
 function ApplyViewport() {
     ViewportFrame = 0;
@@ -2655,6 +2683,23 @@ function ApplyViewport() {
 
     var visibleTop = Math.max(0, viewport.offsetTop || 0);
     var visibleHeight = Math.max(1, viewport.height || window.innerHeight);
+    var keyboard = window.innerHeight - visibleHeight;
+
+    if (IsIOS && document.activeElement === Input && keyboard > 150 && viewport.scale < 1.01) {
+        SaveKeyboardHeight(keyboard);
+        ClearPrediction();
+    }
+
+    if (PredictedHeight) visibleHeight = Math.min(visibleHeight, PredictedHeight);
+
+    if (KeyboardClosing) {
+        if (keyboard < 50) {
+            ClearClosing();
+        } else {
+            visibleTop = 0;
+            visibleHeight = window.innerHeight;
+        }
+    }
 
     ChatContainer.style.setProperty("--ViewportTop", Math.round(visibleTop) + "px");
     ChatContainer.style.setProperty("--ViewportHeight", Math.round(visibleHeight) + "px");
@@ -2663,6 +2708,61 @@ function ApplyViewport() {
 function SyncViewport() {
     if (ViewportFrame) cancelAnimationFrame(ViewportFrame);
     ViewportFrame = requestAnimationFrame(ApplyViewport);
+}
+
+if (IsIOS) {
+    var InputTouch = null;
+
+    Input.addEventListener("touchstart", function (e) {
+        InputTouch = e.touches.length === 1
+            ? { x: e.touches[0].clientX, y: e.touches[0].clientY, time: Date.now() }
+            : null;
+    }, { passive: true });
+
+    Input.addEventListener("touchend", function (e) {
+        var start = InputTouch;
+        InputTouch = null;
+        if (!start || Input.disabled || document.activeElement === Input || !e.cancelable) return;
+
+        var t = e.changedTouches[0];
+        if (Math.abs(t.clientX - start.x) > 10 || Math.abs(t.clientY - start.y) > 10 || Date.now() - start.time > 400) return;
+
+        e.preventDefault();
+        Input.style.transform = "translateY(-2000px)";
+        Input.focus({ preventScroll: true });
+        Input.setSelectionRange(Input.value.length, Input.value.length);
+        setTimeout(function () { Input.style.transform = ""; }, 100);
+    });
+
+    Input.addEventListener("focus", function () {
+        ClearClosing();
+        var keyboard = ReadKeyboardHeight();
+        if (!keyboard || keyboard > window.innerHeight * 0.7) return;
+
+        ClearPrediction();
+        PredictedHeight = window.innerHeight - keyboard;
+        ApplyViewport();
+        PredictTimer = setTimeout(function () {
+            PredictedHeight = 0;
+            SyncViewport();
+        }, 1000);
+    });
+
+    Input.addEventListener("blur", function () {
+        ClearPrediction();
+        ClearClosing();
+
+        var viewport = window.visualViewport;
+        if (viewport && viewport.scale < 1.01 && window.innerHeight - viewport.height > 150) {
+            KeyboardClosing = true;
+            ClosingTimer = setTimeout(function () {
+                KeyboardClosing = false;
+                SyncViewport();
+            }, 1500);
+        }
+
+        ApplyViewport();
+    });
 }
 
 if (window.visualViewport) {

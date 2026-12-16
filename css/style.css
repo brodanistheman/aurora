@@ -812,6 +812,12 @@ button:disabled {
     contain: layout size;
 }
 
+@media (pointer: coarse) {
+    .ChatContainer {
+        transition: height 280ms cubic-bezier(0.32, 0.72, 0, 1);
+    }
+}
+
 .ChatHeader {
     display: flex;
     flex-shrink: 0;
