@@ -874,6 +874,7 @@ function RemoveMessage(id, deleted) {
 }
 
 var Anchor = null;
+var LastScrollTop = 0;
 
 function IsAtBottom() {
     return Scroller.scrollHeight - Scroller.scrollTop - Scroller.clientHeight <= 2;
@@ -883,6 +884,7 @@ function ScrollToBottom() {
     Stuck = true;
     Anchor = null;
     Scroller.scrollTo({ top: Scroller.scrollHeight, behavior: "instant" });
+    LastScrollTop = Scroller.scrollTop;
 }
 
 function KeepBottom(change) {
@@ -2646,8 +2648,6 @@ var IsIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 var PredictedHeight = 0;
 var PredictTimer = null;
-var KeyboardClosing = false;
-var ClosingTimer = null;
 var PickerOpen = false;
 
 function IsTouchDevice() {
@@ -2658,7 +2658,6 @@ function OpenPicker() {
     if (IsTouchDevice()) {
         Input.blur();
         ClearPrediction();
-        ClearClosing();
         PickerOpen = true;
         ApplyViewport();
     }
@@ -2668,24 +2667,9 @@ function OpenPicker() {
 function ClosePicker() {
     if (!PickerOpen) return;
     PickerOpen = false;
-    ClearClosing();
-
-    var viewport = window.visualViewport;
-    if (viewport && window.innerHeight - viewport.height > 150 && document.activeElement !== Input) {
-        KeyboardClosing = true;
-        ClosingTimer = setTimeout(function () {
-            KeyboardClosing = false;
-            SyncViewport();
-        }, 1500);
-    }
-
     SyncViewport();
 }
 
-function ClearClosing() {
-    clearTimeout(ClosingTimer);
-    KeyboardClosing = false;
-}
 
 function KeyboardKey() {
     return "AuroraKeyboard:" + (window.innerWidth > window.innerHeight ? "Landscape" : "Portrait");
@@ -2731,13 +2715,9 @@ function ApplyViewport() {
 
     if (PredictedHeight) visibleHeight = Math.min(visibleHeight, PredictedHeight);
 
-    if (KeyboardClosing) {
-        if (keyboard < 50) {
-            ClearClosing();
-        } else {
-            visibleTop = 0;
-            visibleHeight = window.innerHeight;
-        }
+    if (IsTouchDevice() && document.activeElement !== Input && viewport.scale < 1.01) {
+        visibleTop = 0;
+        visibleHeight = window.innerHeight;
     }
 
     ChatContainer.style.setProperty("--ViewportTop", Math.round(visibleTop) + "px");
@@ -2774,7 +2754,6 @@ if (IsIOS) {
     });
 
     Input.addEventListener("focus", function () {
-        ClearClosing();
         if (PickerOpen) return;
         var keyboard = ReadKeyboardHeight();
         if (!keyboard || keyboard > window.innerHeight * 0.7) return;
@@ -2790,17 +2769,6 @@ if (IsIOS) {
 
     Input.addEventListener("blur", function () {
         ClearPrediction();
-        ClearClosing();
-
-        var viewport = window.visualViewport;
-        if (viewport && viewport.scale < 1.01 && window.innerHeight - viewport.height > 150) {
-            KeyboardClosing = true;
-            ClosingTimer = setTimeout(function () {
-                KeyboardClosing = false;
-                SyncViewport();
-            }, 1500);
-        }
-
         ApplyViewport();
     });
 }
@@ -2840,9 +2808,36 @@ ReplyBar.addEventListener("keydown", function (e) {
 
 AttachButton.innerHTML = Icon("plus");
 
+var TypingOnPress = false;
+var AttachReadyAt = 0;
+
+AttachButton.addEventListener("pointerdown", function () {
+    TypingOnPress = document.activeElement === Input;
+});
+
+Input.addEventListener("focus", function () {
+    if (IsTouchDevice()) AttachButton.classList.add("Locked");
+});
+
+Input.addEventListener("blur", function () {
+    AttachButton.classList.remove("Locked");
+    AttachReadyAt = Date.now() + 400;
+});
+
 AttachButton.addEventListener("click", function () {
+    var wasTyping = TypingOnPress || document.activeElement === Input;
+    TypingOnPress = false;
     AttachButton.classList.add("Pressed");
     AttachButton.blur();
+
+    if (IsTouchDevice()) {
+        if (wasTyping) {
+            Input.blur();
+            return;
+        }
+        if (Date.now() < AttachReadyAt) return;
+    }
+
     if (Editing) return;
     OpenPicker();
 });
@@ -2918,7 +2913,11 @@ document.addEventListener("wheel", function () { PendingJump = null; }, { passiv
 
 Scroller.addEventListener("scroll", function () {
     if (ChatContainer.hidden) return;
-    Stuck = IsAtBottom();
+    var top = Scroller.scrollTop;
+    if (IsAtBottom()) Stuck = true;
+    else if (top < LastScrollTop - 1) Stuck = false;
+    else if (Stuck) ScrollToBottom();
+    LastScrollTop = Scroller.scrollTop;
     SaveAnchor();
     if (Scroller.scrollTop <= 250) LoadOlderMessages();
 });

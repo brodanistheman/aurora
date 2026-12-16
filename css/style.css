@@ -440,6 +440,10 @@ strong {
     outline: none;
 }
 
+.Attach.Locked {
+    opacity: 0.35;
+}
+
 .Attach svg {
     display: block;
     width: 24px;
@@ -728,7 +732,7 @@ strong {
 
 .Lightbox .Zoomed {
     cursor: zoom-out;
-    transform: scale(1.35);
+    transform: scale(1.6);
 }
 
 button {
