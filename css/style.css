@@ -387,6 +387,17 @@ strong {
     }
 }
 
+.Item.ReplyPressed .Connector {
+    border-color: #888888cc;
+}
+
+html.MenuActive,
+html.MenuActive * {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-touch-callout: none !important;
+}
+
 .Item:last-child {
     margin-bottom: 0;
 }

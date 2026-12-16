@@ -273,6 +273,41 @@ function UpdateMessageProfiles(uid) {
 }
 
 var HighlightTimer;
+var JumpLock = null;
+
+function CenterOn(el) {
+    var itemRect = el.getBoundingClientRect();
+    var scrollerRect = Scroller.getBoundingClientRect();
+    var space = Math.max(8, (Scroller.clientHeight - itemRect.height) / 2);
+    var moved = itemRect.top - scrollerRect.top - space;
+    if (Math.abs(moved) >= 1) Scroller.scrollBy({ top: moved, behavior: "instant" });
+}
+
+function ReleaseJump() {
+    JumpLock = null;
+}
+
+function HoldJump(el) {
+    var lock = { el: el, until: Date.now() + 3000 };
+    JumpLock = lock;
+
+    function step() {
+        if (JumpLock !== lock) return;
+        if (!el.isConnected || ChatContainer.hidden || Date.now() > lock.until) {
+            JumpLock = null;
+            return;
+        }
+        Stuck = false;
+        CenterOn(el);
+        requestAnimationFrame(step);
+    }
+
+    step();
+}
+
+["touchstart", "wheel", "pointerdown", "keydown"].forEach(function (type) {
+    document.addEventListener(type, ReleaseJump, { capture: true, passive: true });
+});
 
 function GetItem(id) {
     return document.getElementById("m" + id);
@@ -289,14 +324,8 @@ function JumpTo(id) {
 
     if (el.classList.contains("Deferred")) RevealOlder();
 
-    var scroller = document.querySelector(".Scroller");
-    if (scroller) {
-        var itemRect = el.getBoundingClientRect();
-        var scrollerRect = scroller.getBoundingClientRect();
-        var targetTop = scroller.scrollTop + itemRect.top - scrollerRect.top - (scroller.clientHeight - el.offsetHeight) / 2;
-        scroller.scrollTo({ top: targetTop, behavior: "instant" });
-    }
-    Stuck = IsAtBottom();
+    Stuck = false;
+    HoldJump(el);
 
     clearTimeout(HighlightTimer);
     var old = document.querySelector(".Item.Highlight");
@@ -881,6 +910,7 @@ function IsAtBottom() {
 }
 
 function ScrollToBottom() {
+    JumpLock = null;
     Stuck = true;
     Anchor = null;
     Scroller.scrollTo({ top: Scroller.scrollHeight, behavior: "instant" });
@@ -936,6 +966,11 @@ function KeepPlace(change) {
 if ("ResizeObserver" in window) {
     var SizeWatcher = new ResizeObserver(function () {
         if (ChatContainer.hidden) return;
+
+        if (JumpLock && JumpLock.el.isConnected) {
+            CenterOn(JumpLock.el);
+            return;
+        }
 
         if (Stuck && Menu.hidden) {
             ScrollToBottom();
@@ -1266,6 +1301,7 @@ Menu.addEventListener("touchmove", function (event) {
 }, { passive: true });
 
 function CloseMenu() {
+    document.documentElement.classList.remove("MenuActive");
     Menu.hidden = true;
     if (MenuItem) MenuItem.classList.remove("MenuOpen");
     MenuItem = null;
@@ -1322,6 +1358,9 @@ function OpenMenu(item, x, y) {
     if (!m) return;
     MenuItem = item;
     item.classList.add("MenuOpen");
+    document.documentElement.classList.add("MenuActive");
+    var selection = window.getSelection();
+    if (selection) selection.removeAllRanges();
     BuildMenu(m);
     Menu.hidden = false;
 
@@ -2794,9 +2833,48 @@ Input.addEventListener("keydown", function (e) {
     }
 });
 
+["selectstart"].forEach(function (type) {
+    document.addEventListener(type, function (e) {
+        if (!Menu.hidden) e.preventDefault();
+    });
+});
+
+var PressedReply = null;
+
+function ReleaseReplyPress() {
+    var item = PressedReply;
+    PressedReply = null;
+    if (item) setTimeout(function () {
+        if (PressedReply !== item) item.classList.remove("ReplyPressed");
+    }, 250);
+}
+
+Page.addEventListener("pointerdown", function (e) {
+    var jump = e.target.closest(".ReplyJump");
+    if (!jump) return;
+    PressedReply = jump.closest(".Item");
+    PressedReply.classList.add("ReplyPressed");
+});
+
+document.addEventListener("pointerup", ReleaseReplyPress, true);
+document.addEventListener("pointercancel", ReleaseReplyPress, true);
+
+function BlurForBackground() {
+    if (document.activeElement === Input) Input.blur();
+    SyncViewport();
+}
+
+document.addEventListener("visibilitychange", BlurForBackground);
+window.addEventListener("pagehide", BlurForBackground);
+window.addEventListener("pageshow", BlurForBackground);
+
+ReplyBar.addEventListener("mousedown", function (e) {
+    if (document.activeElement === Input) e.preventDefault();
+});
+
 ReplyBar.addEventListener("click", function () {
     CancelBar();
-    FocusInput();
+    if (!IsTouchDevice()) FocusInput();
 });
 
 ReplyBar.addEventListener("keydown", function (e) {
@@ -2930,7 +3008,8 @@ document.addEventListener("wheel", function () { PendingJump = null; }, { passiv
 Scroller.addEventListener("scroll", function () {
     if (ChatContainer.hidden) return;
     var top = Scroller.scrollTop;
-    if (IsAtBottom()) Stuck = true;
+    if (JumpLock) Stuck = false;
+    else if (IsAtBottom()) Stuck = true;
     else if (top < LastScrollTop - 1) Stuck = false;
     else if (Stuck) ScrollToBottom();
     LastScrollTop = Scroller.scrollTop;
