@@ -210,9 +210,11 @@ textarea {
     cursor: pointer;
 }
 
-.Name:hover,
-.ReplyName:hover {
-    text-decoration: underline;
+@media (hover: hover) {
+    .Name:hover,
+    .ReplyName:hover {
+        text-decoration: underline;
+    }
 }
 
 .Text {
@@ -379,8 +381,10 @@ strong {
     pointer-events: none;
 }
 
-.Item:has(.ReplyJump:hover) .Connector {
-    border-color: #888888cc;
+@media (hover: hover) {
+    .Item:has(.ReplyJump:hover) .Connector {
+        border-color: #888888cc;
+    }
 }
 
 .Item:last-child {
