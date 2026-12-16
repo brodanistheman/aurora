@@ -70,7 +70,7 @@ textarea {
 .Spinner {
     width: 32px;
     height: 32px;
-    border: 4px solid #222;
+    border: 4px solid rgba(34, 34, 34, 0.7);
     border-top-color: var(--Text);
     border-radius: 50%;
     animation: Spin 800ms linear infinite;
