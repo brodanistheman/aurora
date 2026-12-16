@@ -40,11 +40,19 @@
     <div class="Composer">
         <div class="Field">
             <div class="Notice" id="Notice" role="alert" hidden></div>
-            <div class="ReplyBar" id="ReplyBar" hidden>
+            <div class="ReplyBar" id="ReplyBar" role="button" tabindex="0" title="Cancel" hidden>
                 <div><span id="BarText"></span> <b id="BarName"></b></div>
-                <button class="Cancel" id="Cancel" type="button" aria-label="Cancel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             </div>
-            <textarea class="Input" id="Input" rows="1" maxlength="10000" placeholder="Message" aria-label="Message" enterkeyhint="send" autocapitalize="sentences"></textarea>
+            <div class="Pending" id="Pending" hidden>
+                <div class="PendingTile" id="PendingTile" role="button" tabindex="0" aria-label="Remove image">
+                    <img id="PendingImg" alt="" draggable="false">
+                </div>
+            </div>
+            <div class="InputRow">
+                <button class="Attach" id="Attach" type="button" aria-label="Attach image"></button>
+                <textarea class="Input" id="Input" rows="1" maxlength="10000" placeholder="Message" aria-label="Message" enterkeyhint="send" autocapitalize="sentences"></textarea>
+            </div>
+            <input type="file" id="File" accept="image/*" hidden>
         </div>
     </div>
 </div>

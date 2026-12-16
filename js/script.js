@@ -48,6 +48,14 @@ var Input = document.getElementById("Input");
 var Composer = document.querySelector(".Composer");
 var ReplyBar = document.getElementById("ReplyBar");
 var Menu = document.getElementById("Menu");
+var PendingBar = document.getElementById("Pending");
+var PendingImg = document.getElementById("PendingImg");
+var PendingTile = document.getElementById("PendingTile");
+var FileInput = document.getElementById("File");
+var AttachButton = document.getElementById("Attach");
+var PendingImage = null;
+var PreparingImage = 0;
+var ImageLengthLimit = 400000;
 
 var ProfileSettingsButton = document.getElementById("ProfileSettingsButton");
 var ChatSignOutButton = document.getElementById("ChatSignOutButton");
@@ -159,11 +167,11 @@ var CropPointers = new Map();
 var CropBackdropPressed = false;
 
 var Icons = {
+    plus:     '<path d="M5 12h14"/><path d="M12 5v14"/>',
     reply:    '<path d="M20 20v-7a4 4 0 0 0-4-4H4"/><path d="M9 14 4 9l5-5"/>',
     pencil:   '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
     copy:     '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
-    trash:    '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
-    volume:   '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>'
+    trash:    '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
 };
 
 function Icon(name) {
@@ -203,15 +211,16 @@ function SetAvatar(wrap, url) {
     wrap.appendChild(img);
 }
 
-function Avatar(user) {
+function Avatar(user, uid) {
     var wrap = document.createElement("div");
     wrap.className = "Avatar";
+    wrap.dataset.user = uid;
     SetAvatar(wrap, user.avatar);
     return wrap;
 }
 
 function SetAuthor(name, user) {
-    name.firstChild.textContent = user.name;
+    name.querySelector(".Name").textContent = user.name;
 }
 
 function EnsureProfileListener(uid) {
@@ -432,9 +441,10 @@ function DrawPreview(reply, id) {
 
     if (target) {
         var user = GetUser(target.uid);
-        row.appendChild(Avatar(user));
+        row.appendChild(Avatar(user, target.uid));
         var name = document.createElement("span");
         name.className = "ReplyName";
+        name.dataset.user = target.uid;
         name.textContent = user.name;
         text.appendChild(name);
         var snippet = document.createElement("span");
@@ -447,7 +457,7 @@ function DrawPreview(reply, id) {
         if (preview) {
             WriteInline(snippet, preview, true);
         } else if (target.hidden || target.images.length) {
-            snippet.classList.add("Attachment");
+            snippet.classList.add("ReplyAttachment");
             snippet.textContent = AttachmentHint();
         } else {
             snippet.textContent = "Message";
@@ -596,6 +606,48 @@ function DrawGif(content, m) {
         .catch(restore);
 }
 
+var YouTubeLink = /(?<![\w/.-])(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])([^\s<]*)/gi;
+
+function YouTubeStart(rest) {
+    var match = rest.match(/[?&#]t(?:ime_continue)?=([\dhms]+)/i);
+    if (!match) return 0;
+    var value = match[1];
+    if (/^\d+$/.test(value)) return Number(value);
+    var parts = value.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i);
+    if (!parts) return 0;
+    return (Number(parts[1]) || 0) * 3600 + (Number(parts[2]) || 0) * 60 + (Number(parts[3]) || 0);
+}
+
+function ShowYouTube(content, id, start) {
+    var wrap = document.createElement("div");
+    wrap.className = "Embed";
+
+    var frame = document.createElement("iframe");
+    frame.src = "https://www.youtube.com/embed/" + id + (start ? "?start=" + start : "");
+    frame.setAttribute("aria-label", "YouTube video player");
+    frame.loading = "lazy";
+    frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    frame.allowFullscreen = true;
+
+    wrap.appendChild(frame);
+    AddMedia(content, wrap);
+}
+
+function DrawYouTube(content, m) {
+    content.querySelectorAll(".Embed").forEach(function (old) { old.remove(); });
+
+    var text = m.text.replace(/\|\|.*?\|\|/g, "");
+    var seen = Object.create(null);
+    var match;
+    YouTubeLink.lastIndex = 0;
+    while ((match = YouTubeLink.exec(text)) !== null) {
+        if (seen[match[1]]) continue;
+        seen[match[1]] = true;
+        ShowYouTube(content, match[1], YouTubeStart(match[2] || ""));
+    }
+}
+
 function DrawText(el, m) {
     el.textContent = "";
     var shown = ShownText(m);
@@ -616,6 +668,9 @@ function FormatTime(created) {
     var time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
     if (date.toDateString() === now.toDateString()) return time;
 
+    var yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    if (date.toDateString() === yesterday.toDateString()) return "Yesterday at " + time;
+
     var options = { month: "short", day: "numeric" };
     if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
     return date.toLocaleDateString("en-US", options) + ", " + time;
@@ -633,20 +688,53 @@ function ComesBefore(first, second) {
     return first.id < second.id;
 }
 
+function DayLabel(item) {
+    return new Date(ById[item.dataset.id].created).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+}
+
+function SyncDateLines() {
+    var previousDay = null;
+    var el = Page.firstElementChild;
+
+    while (el) {
+        var next = el.nextElementSibling;
+
+        if (el.classList.contains("DateLine")) {
+            if (!next || !next.classList.contains("Item") || DayLabel(next) === previousDay || el.textContent !== DayLabel(next)) {
+                el.remove();
+            }
+        } else {
+            var day = DayLabel(el);
+            if (day !== previousDay) {
+                var above = el.previousElementSibling;
+                if (!above || !above.classList.contains("DateLine")) {
+                    var line = document.createElement("div");
+                    line.className = "DateLine";
+                    line.textContent = day;
+                    Page.insertBefore(line, el);
+                }
+                previousDay = day;
+            }
+        }
+
+        el = next;
+    }
+}
+
 function PlaceItem(item, m) {
     var before = null;
     var el = Page.lastElementChild;
 
     while (el) {
-        if (el !== item) {
+        if (el !== item && el.classList.contains("Item")) {
             if (ComesBefore(ById[el.dataset.id], m)) break;
             before = el;
         }
         el = el.previousElementSibling;
     }
 
-    if (item.parentNode === Page && item.nextElementSibling === before) return;
-    Page.insertBefore(item, before);
+    if (item.parentNode !== Page || item.nextElementSibling !== before) Page.insertBefore(item, before);
+    SyncDateLines();
 }
 
 function AddMessage(m, deferred) {
@@ -657,7 +745,7 @@ function AddMessage(m, deferred) {
     item.dataset.id = m.id;
     item.dataset.uid = m.uid;
     item.tabIndex = 0;
-    item.classList.toggle("Pending", m.pending);
+    item.classList.toggle("Sending", m.pending);
 
     if (m.replyTo) {
         item.classList.add("HasReply");
@@ -675,14 +763,17 @@ function AddMessage(m, deferred) {
 
     var main = document.createElement("div");
     main.className = "Message Main";
-    main.appendChild(Avatar(user));
+    main.appendChild(Avatar(user, m.uid));
 
     var content = document.createElement("div");
     content.className = "Content";
 
     var name = document.createElement("div");
     name.className = "DisplayName";
-    name.appendChild(document.createTextNode(""));
+    var nameText = document.createElement("span");
+    nameText.className = "Name";
+    nameText.dataset.user = m.uid;
+    name.appendChild(nameText);
     SetAuthor(name, user);
     var time = document.createElement("span");
     time.className = "Time";
@@ -702,8 +793,6 @@ function AddMessage(m, deferred) {
         photo.draggable = false;
         photo.onerror = function () { photo.remove(); };
         photo.src = url;
-        photo.width = 800;
-        photo.height = 534;
         photo.alt = "";
         content.appendChild(photo);
     });
@@ -713,6 +802,7 @@ function AddMessage(m, deferred) {
 
     PlaceItem(item, m);
     DrawGif(content, m);
+    DrawYouTube(content, m);
 }
 
 function UpsertMessage(m, deferred) {
@@ -736,7 +826,7 @@ function UpsertMessage(m, deferred) {
     Object.assign(old, m);
 
     var item = GetItem(old.id);
-    item.classList.toggle("Pending", old.pending);
+    item.classList.toggle("Sending", old.pending);
 
     if (timeChanged) {
         item.querySelector(".Time").textContent = FormatTime(old.created);
@@ -747,6 +837,7 @@ function UpsertMessage(m, deferred) {
         DrawText(item.querySelector(".Text"), old);
         RefreshPreviews(old.id);
         DrawGif(item.querySelector(".Content"), old);
+        DrawYouTube(item.querySelector(".Content"), old);
         SyncEdit(old);
     } else if (editedChanged) {
         DrawText(item.querySelector(".Text"), old);
@@ -763,7 +854,6 @@ function MessageGone(id) {
         ShowNotice("The Message You Were Editing Was Deleted.");
     }
     if (ReplyingTo === id) SetReply(null);
-    StopSpeaking(id);
     RefreshPreviews(id);
 }
 
@@ -772,6 +862,7 @@ function RemoveMessage(id, deleted) {
     if (MenuItem && MenuItem === item) CloseMenu();
     if (item) item.remove();
     delete ById[id];
+    SyncDateLines();
 
     if (deleted) {
         MessageGone(id);
@@ -806,6 +897,7 @@ function SaveAnchor() {
 
     var edge = Scroller.getBoundingClientRect().top;
     for (var el = Page.firstElementChild; el; el = el.nextElementSibling) {
+        if (!el.classList.contains("Item")) continue;
         var rect = el.getBoundingClientRect();
         if (rect.bottom > edge) {
             Anchor = { el: el, top: rect.top };
@@ -823,7 +915,7 @@ function KeepPlace(change) {
 
     var edge = Scroller.getBoundingClientRect().top;
     var anchors = Array.prototype.filter.call(Page.children, function (el) {
-        return el.getBoundingClientRect().bottom > edge;
+        return el.classList.contains("Item") && el.getBoundingClientRect().bottom > edge;
     }).slice(0, 5);
     var tops = anchors.map(function (el) { return el.getBoundingClientRect().top; });
 
@@ -892,6 +984,86 @@ function DrawBar() {
         document.getElementById("BarText").textContent = Editing ? "Editing message" : "Replying to";
         document.getElementById("BarName").textContent =
             !Editing && target ? GetUser(target.uid).name : "";
+    });
+}
+
+function DrawPending() {
+    KeepBottom(function () {
+        PendingBar.hidden = !PendingImage;
+        if (PendingImage) PendingImg.src = PendingImage;
+        else PendingImg.removeAttribute("src");
+    });
+}
+
+function ClearPending() {
+    PreparingImage = 0;
+    PendingImage = null;
+    DrawPending();
+}
+
+function FirstImage(list) {
+    return Array.prototype.find.call(list || [], function (file) { return /^image\//.test(file.type); });
+}
+
+function CompressImage(file) {
+    return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(file);
+        var image = new Image();
+
+        image.onload = function () {
+            URL.revokeObjectURL(url);
+            var canvas = document.createElement("canvas");
+            var context = canvas.getContext("2d");
+
+            for (var side = 1280; side >= 320; side = Math.round(side * 0.75)) {
+                var scale = Math.min(1, side / Math.max(image.naturalWidth, image.naturalHeight));
+                canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                context.fillStyle = "#000000";
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.imageSmoothingQuality = "high";
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+                for (var quality = 0.85; quality >= 0.5; quality -= 0.15) {
+                    var data = canvas.toDataURL("image/jpeg", quality);
+                    if (data.length <= ImageLengthLimit) {
+                        resolve(data);
+                        return;
+                    }
+                }
+            }
+            reject(new Error("ImageTooLarge"));
+        };
+
+        image.onerror = function () {
+            URL.revokeObjectURL(url);
+            reject(new Error("ImageUnreadable"));
+        };
+
+        image.src = url;
+    });
+}
+
+var ImageRequest = 0;
+
+function SetPending(file) {
+    if (!file || !/^image\//.test(file.type)) return;
+    if (!CurrentUser || Input.disabled || Editing || ChatContainer.hidden) return;
+
+    var request = ++ImageRequest;
+    var session = ChatSession;
+    PreparingImage = request;
+
+    CompressImage(file).then(function (data) {
+        if (session !== ChatSession || PreparingImage !== request) return;
+        PreparingImage = 0;
+        PendingImage = data;
+        DrawPending();
+        FocusInput();
+    }, function () {
+        if (session !== ChatSession || PreparingImage !== request) return;
+        PreparingImage = 0;
+        ShowNotice("Unable To Use This Image.");
     });
 }
 
@@ -976,31 +1148,41 @@ function Send() {
 
     var text = Input.value.trim().replace(/(\n>[ \t]*)+$/, "").trim();
 
-    if (!text) {
-        if (Editing) ShowNotice("A Message Cannot Be Empty.");
-        return;
-    }
     if (text.length > MessageLengthLimit) {
         ShowNotice("Messages Cannot Exceed 10,000 Characters.");
         return;
     }
 
-    HideNotice();
-
     if (Editing) {
         var id = Editing.id;
         var m = Find(id);
+        if (!text && !(m && m.images.length)) {
+            DeleteMessage(id);
+            return;
+        }
+        HideNotice();
         var previous = m ? m.text : null;
         StopEdit();
         if (text !== previous) SaveEdit(id, text, previous);
         return;
     }
 
+    if (PreparingImage) {
+        ShowNotice("Your Image Is Still Loading.");
+        return;
+    }
+
+    var image = PendingImage;
+    if (!text && !image) return;
+
+    HideNotice();
+
     var session = ChatSession;
     var replyTo = ReplyingTo;
 
     SetReply(null);
     SetInput("");
+    ClearPending();
     PendingJump = null;
     ScrollToBottom();
 
@@ -1008,21 +1190,25 @@ function Send() {
         Uid: CurrentUser.uid,
         Content: text,
         Type: "Text",
-        Attachments: [],
+        Attachments: image ? [image] : [],
         CreatedAt: serverTimestamp(),
         UpdatedAt: null,
         ReplyTo: replyTo
     }).catch(function (error) {
         if (session !== ChatSession) return;
         ShowNotice("Unable To Send Message: " + GetErrorCode(error));
-        ReturnText(text, replyTo);
+        if (text) ReturnText(text, replyTo);
+        if (image && !PendingImage) {
+            PendingImage = image;
+            DrawPending();
+        }
     });
 }
 
-function DeleteMessage(id) {
+function DeleteMessage(id, skipConfirm) {
     var m = Find(id);
     if (!m || !CurrentUser || m.uid !== CurrentUser.uid) return;
-    if (!window.confirm("Delete This Message?")) return;
+    if (!skipConfirm && !window.confirm("Delete This Message?")) return;
 
     var session = ChatSession;
     if (Editing && Editing.id === id) StopEdit();
@@ -1053,96 +1239,6 @@ function CopyText(text) {
     }
     if (navigator.clipboard) navigator.clipboard.writeText(text).catch(fallback);
     else fallback();
-}
-
-var SpeechUtterance = null;
-var SpeechId = null;
-var SpeechVoice = null;
-
-function PickVoice() {
-    if (!("speechSynthesis" in window)) return;
-    var voices = window.speechSynthesis.getVoices();
-    if (!voices.length) return;
-
-    var lang = navigator.language || "en-US";
-    var base = lang.slice(0, 2).toLowerCase();
-    var matches = voices.filter(function (v) { return v.lang.slice(0, 2).toLowerCase() === base; });
-
-    SpeechVoice =
-        matches.filter(function (v) { return v.localService && v.lang === lang; })[0] ||
-        matches.filter(function (v) { return v.localService; })[0] ||
-        null;
-}
-
-if ("speechSynthesis" in window) {
-    PickVoice();
-    window.speechSynthesis.addEventListener("voiceschanged", PickVoice);
-}
-
-function IsSpeaking(id) {
-    return !!SpeechUtterance && SpeechId === id;
-}
-
-function SpeakLabel(id) {
-    return IsSpeaking(id) ? "Stop Speaking" : "Speak Message";
-}
-
-function RefreshSpeakButton() {
-    var button = Menu.querySelector("[data-speak] span");
-    if (button && MenuItem) button.textContent = SpeakLabel(MenuItem.dataset.id);
-}
-
-function StopSpeaking(id) {
-    if (!SpeechUtterance || (id && SpeechId !== id)) return;
-    SpeechUtterance = null;
-    SpeechId = null;
-    window.speechSynthesis.cancel();
-    RefreshSpeakButton();
-}
-
-function SpeakMessage(m) {
-    if (!("speechSynthesis" in window)) return;
-
-    if (SpeechUtterance) {
-        var same = SpeechId === m.id;
-        StopSpeaking();
-        if (same) return;
-    }
-
-    var name = GetUser(m.uid).name.replace(/([a-z])([A-Z])/g, "$1 $2");
-    var body = ShownText(m)
-        .replace(/\|\|.*?\|\|/g, "spoiler")
-        .replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, "$1")
-        .replace(/(?<![\w/.])(?:https?:\/\/|www\.)[^\s<]+/gi, "link")
-        .replace(/^(> |- )/gm, "")
-        .replace(/(\*\*\*|\*\*|\*|__|~~)/g, "")
-        .replace(/[‘’]/g, "'")
-        .replace(/\s*\n+\s*/g, ". ")
-        .trim();
-
-    var line;
-    if (body) line = name + " said " + body;
-    else if (m.images.length) line = name + " sent an image";
-    else line = name + " sent a GIF";
-
-    if (!/[.!?]$/.test(line)) line += ".";
-
-    var utterance = new SpeechSynthesisUtterance(line);
-    utterance.rate = 1.1;
-    if (SpeechVoice) {
-        utterance.voice = SpeechVoice;
-        utterance.lang = SpeechVoice.lang;
-    }
-    utterance.onend = utterance.onerror = function () {
-        if (SpeechUtterance !== utterance) return;
-        SpeechUtterance = null;
-        SpeechId = null;
-        RefreshSpeakButton();
-    };
-
-    SpeechUtterance = utterance;
-    SpeechId = m.id;
-    window.speechSynthesis.speak(utterance);
 }
 
 function ContinueQuote() {
@@ -1177,13 +1273,17 @@ function MenuButton(icon, label, run, danger) {
     var b = document.createElement("button");
     b.type = "button";
     b.className = "MenuItem" + (danger ? " Danger" : "");
+    var iconElement = document.createElement("span");
+    iconElement.className = "MenuIcon";
+    iconElement.innerHTML = Icon(icon);
+    b.appendChild(iconElement);
     var span = document.createElement("span");
+    span.className = "MenuLabel";
     span.textContent = label;
     b.appendChild(span);
-    b.insertAdjacentHTML("beforeend", Icon(icon));
-    b.addEventListener("click", function () {
+    b.addEventListener("click", function (e) {
         CloseMenu();
-        run();
+        run(e);
     });
     return b;
 }
@@ -1200,12 +1300,9 @@ function BuildMenu(m) {
 
     var share = [];
     if (m.text) share.push(MenuButton("copy", "Copy Text", function () { if (Find(id)) CopyText(Find(id).text); }));
-    var speak = MenuButton("volume", SpeakLabel(id), function () { if (Find(id)) SpeakMessage(Find(id)); });
-    speak.dataset.speak = "";
-    share.push(speak);
-    groups.push(share);
+    if (share.length) groups.push(share);
 
-    if (mine) groups.push([MenuButton("trash", "Delete Message", function () { DeleteMessage(id); }, true)]);
+    if (mine) groups.push([MenuButton("trash", "Delete Message", function (e) { DeleteMessage(id, e.shiftKey); }, true)]);
 
     groups.forEach(function (group, i) {
         if (i) {
@@ -1259,13 +1356,22 @@ document.addEventListener("contextmenu", function (e) {
 var PressTimer;
 var Press = null;
 var LongPressMs = 450;
+var SwipeAt = 56;
+var SwipeMax = 72;
 
 function Buzz() {
     if (navigator.vibrate) navigator.vibrate(10);
 }
 
+function ResetSwipe(item) {
+    item.style.transition = "transform 150ms ease";
+    item.style.transform = "";
+    setTimeout(function () { item.style.transition = ""; }, 170);
+}
+
 function CancelPress() {
     clearTimeout(PressTimer);
+    if (Press && Press.swiping) ResetSwipe(Press.item);
     Press = null;
 }
 
@@ -1278,9 +1384,9 @@ document.addEventListener("touchstart", function (e) {
     if (!item) return;
 
     var t = e.touches[0];
-    Press = { item: item, x: t.clientX, y: t.clientY, opened: false };
+    Press = { item: item, x: t.clientX, y: t.clientY, dx: 0, swiping: false, opened: false, buzzed: false };
     PressTimer = setTimeout(function () {
-        if (!Press || !Press.item.isConnected) return;
+        if (!Press || Press.swiping || !Press.item.isConnected) return;
         Press.opened = true;
         OpenMenu(item, Press.x, Press.y);
         Buzz();
@@ -1290,12 +1396,32 @@ document.addEventListener("touchstart", function (e) {
 document.addEventListener("touchmove", function (e) {
     if (!Press || Press.opened) return;
     var t = e.touches[0];
-    if (Math.abs(t.clientX - Press.x) > 10 || Math.abs(t.clientY - Press.y) > 10) CancelPress();
+    var dx = t.clientX - Press.x;
+    var dy = t.clientY - Press.y;
+
+    if (!Press.swiping) {
+        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearTimeout(PressTimer);
+        if (dx > 10 && dx > Math.abs(dy) * 1.5) Press.swiping = true;
+        else return;
+    }
+
+    Press.dx = dx;
+    Press.item.style.transform = "translateX(" + Math.min(Math.max(dx, 0), SwipeMax) + "px)";
+    if (dx >= SwipeAt && !Press.buzzed) {
+        Press.buzzed = true;
+        Buzz();
+    }
 }, { passive: true });
 
 document.addEventListener("touchend", function (e) {
-    if (Press && Press.opened && e.cancelable) e.preventDefault();
+    var p = Press;
+    if (p && (p.opened || p.swiping) && e.cancelable) e.preventDefault();
     CancelPress();
+
+    if (p && p.swiping && p.dx >= SwipeAt && p.item.isConnected) {
+        SetReply(p.item.dataset.id);
+        FocusInput();
+    }
 });
 
 document.addEventListener("touchcancel", CancelPress);
@@ -1370,7 +1496,7 @@ function ReadMessage(snapshot) {
         created: data.CreatedAt && data.CreatedAt.toMillis ? data.CreatedAt.toMillis() : Date.now(),
         edited: !!data.UpdatedAt,
         images: attachments.filter(function (url) {
-            return typeof url === "string" && /^https:\/\//i.test(url);
+            return typeof url === "string" && /^(https:\/\/|data:image\/jpeg;base64,)/i.test(url);
         }).slice(0, 4),
         pending: snapshot.metadata.hasPendingWrites,
         hidden: null
@@ -1546,7 +1672,6 @@ function StopChat() {
 
     CloseMenu();
     CloseLightbox();
-    StopSpeaking();
     HideNotice();
 
     MessagePages = [];
@@ -1564,6 +1689,7 @@ function StopChat() {
 
     ReplyingTo = null;
     Editing = null;
+    ClearPending();
     DrawBar();
     SetInput("");
     UpdateStatus();
@@ -1577,6 +1703,7 @@ function StartChat() {
 function SetChatAvailable(available) {
     ProfileSettingsButton.disabled = !available;
     Input.disabled = !available;
+    AttachButton.disabled = !available;
 }
 
 function SetPresenceStatus(status) {
@@ -2559,9 +2686,76 @@ Input.addEventListener("keydown", function (e) {
     }
 });
 
-document.getElementById("Cancel").addEventListener("click", function () {
+ReplyBar.addEventListener("click", function () {
     CancelBar();
     FocusInput();
+});
+
+ReplyBar.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    CancelBar();
+    FocusInput();
+});
+
+AttachButton.innerHTML = Icon("plus");
+
+AttachButton.addEventListener("click", function () {
+    AttachButton.classList.add("Pressed");
+    AttachButton.blur();
+    if (Editing) return;
+    FileInput.click();
+});
+
+AttachButton.addEventListener("pointerleave", function () {
+    AttachButton.classList.remove("Pressed");
+});
+
+FileInput.addEventListener("change", function () {
+    SetPending(FirstImage(FileInput.files));
+    FileInput.value = "";
+});
+
+PendingTile.addEventListener("click", function () {
+    ClearPending();
+    FocusInput();
+});
+
+PendingTile.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    ClearPending();
+    FocusInput();
+});
+
+Input.addEventListener("paste", function (e) {
+    var file = FirstImage(e.clipboardData && e.clipboardData.files);
+    if (!file) return;
+    e.preventDefault();
+    SetPending(file);
+});
+
+document.addEventListener("dragover", function (e) {
+    if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") !== -1) e.preventDefault();
+});
+
+document.addEventListener("drop", function (e) {
+    var file = FirstImage(e.dataTransfer && e.dataTransfer.files);
+    if (!file) return;
+    e.preventDefault();
+    SetPending(file);
+});
+
+document.addEventListener("dragstart", function (e) {
+    if (e.target.closest && e.target.closest(".Photo, .Gif, .Embed, .Lightbox")) e.preventDefault();
+});
+
+function OpenUser(uid) {
+}
+
+document.addEventListener("click", function (e) {
+    var name = e.target.closest(".Item .Name, .Item .Avatar");
+    if (name) OpenUser(name.dataset.user);
 });
 
 Page.addEventListener("keydown", function (e) {
@@ -2612,7 +2806,8 @@ document.addEventListener("keydown", function (e) {
         var item = Menu.contains(document.activeElement) ? MenuItem : null;
         CloseMenu();
         if (item) item.focus({ preventScroll: true });
-    } else if (Editing || ReplyingTo !== null) CancelBar();
+    } else if (PendingImage || PreparingImage) ClearPending();
+    else if (Editing || ReplyingTo !== null) CancelBar();
 });
 
 document.addEventListener("visibilitychange", function () {
