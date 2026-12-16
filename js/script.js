@@ -2810,6 +2810,22 @@ AttachButton.innerHTML = Icon("plus");
 
 var TypingOnPress = false;
 var AttachReadyAt = 0;
+var SwallowInputTap = false;
+
+AttachButton.addEventListener("mousedown", function (e) {
+    if (IsTouchDevice() && document.activeElement === Input) e.preventDefault();
+});
+
+Input.addEventListener("focus", function () {
+    if (PickerOpen) Input.blur();
+});
+
+Input.addEventListener("touchend", function (e) {
+    if (!SwallowInputTap) return;
+    SwallowInputTap = false;
+    if (e.cancelable) e.preventDefault();
+    e.stopImmediatePropagation();
+}, true);
 
 AttachButton.addEventListener("pointerdown", function () {
     TypingOnPress = document.activeElement === Input;
@@ -2831,10 +2847,7 @@ AttachButton.addEventListener("click", function () {
     AttachButton.blur();
 
     if (IsTouchDevice()) {
-        if (wasTyping) {
-            Input.blur();
-            return;
-        }
+        if (wasTyping) return;
         if (Date.now() < AttachReadyAt) return;
     }
 
@@ -2847,7 +2860,10 @@ AttachButton.addEventListener("pointerleave", function () {
 });
 
 FileInput.addEventListener("cancel", ClosePicker);
-document.addEventListener("touchstart", ClosePicker, { capture: true, passive: true });
+document.addEventListener("touchstart", function (e) {
+    SwallowInputTap = PickerOpen && e.target === Input;
+    ClosePicker();
+}, { capture: true, passive: true });
 
 FileInput.addEventListener("change", function () {
     ClosePicker();
