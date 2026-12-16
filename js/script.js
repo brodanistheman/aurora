@@ -1059,7 +1059,7 @@ function SetPending(file) {
         PreparingImage = 0;
         PendingImage = data;
         DrawPending();
-        FocusInput();
+        if (!IsTouchDevice()) FocusInput();
     }, function () {
         if (session !== ChatSession || PreparingImage !== request) return;
         PreparingImage = 0;
@@ -2648,6 +2648,39 @@ var PredictedHeight = 0;
 var PredictTimer = null;
 var KeyboardClosing = false;
 var ClosingTimer = null;
+var PickerOpen = false;
+
+function IsTouchDevice() {
+    return window.matchMedia("(pointer: coarse)").matches;
+}
+
+function OpenPicker() {
+    if (IsTouchDevice()) {
+        Input.blur();
+        ClearPrediction();
+        ClearClosing();
+        PickerOpen = true;
+        ApplyViewport();
+    }
+    FileInput.click();
+}
+
+function ClosePicker() {
+    if (!PickerOpen) return;
+    PickerOpen = false;
+    ClearClosing();
+
+    var viewport = window.visualViewport;
+    if (viewport && window.innerHeight - viewport.height > 150 && document.activeElement !== Input) {
+        KeyboardClosing = true;
+        ClosingTimer = setTimeout(function () {
+            KeyboardClosing = false;
+            SyncViewport();
+        }, 1500);
+    }
+
+    SyncViewport();
+}
 
 function ClearClosing() {
     clearTimeout(ClosingTimer);
@@ -2684,6 +2717,12 @@ function ApplyViewport() {
     var visibleTop = Math.max(0, viewport.offsetTop || 0);
     var visibleHeight = Math.max(1, viewport.height || window.innerHeight);
     var keyboard = window.innerHeight - visibleHeight;
+
+    if (PickerOpen) {
+        ChatContainer.style.setProperty("--ViewportTop", "0px");
+        ChatContainer.style.setProperty("--ViewportHeight", window.innerHeight + "px");
+        return;
+    }
 
     if (IsIOS && document.activeElement === Input && keyboard > 150 && viewport.scale < 1.01) {
         SaveKeyboardHeight(keyboard);
@@ -2736,6 +2775,7 @@ if (IsIOS) {
 
     Input.addEventListener("focus", function () {
         ClearClosing();
+        if (PickerOpen) return;
         var keyboard = ReadKeyboardHeight();
         if (!keyboard || keyboard > window.innerHeight * 0.7) return;
 
@@ -2804,14 +2844,18 @@ AttachButton.addEventListener("click", function () {
     AttachButton.classList.add("Pressed");
     AttachButton.blur();
     if (Editing) return;
-    FileInput.click();
+    OpenPicker();
 });
 
 AttachButton.addEventListener("pointerleave", function () {
     AttachButton.classList.remove("Pressed");
 });
 
+FileInput.addEventListener("cancel", ClosePicker);
+document.addEventListener("touchstart", ClosePicker, { capture: true, passive: true });
+
 FileInput.addEventListener("change", function () {
+    ClosePicker();
     SetPending(FirstImage(FileInput.files));
     FileInput.value = "";
 });
