@@ -288,10 +288,11 @@ strong {
 
 .Text.Jumbo .Line {
     min-height: 36px;
+    margin-left: -0.1em;
 }
 
 .Text.Jumbo .Emoji {
-    margin: 0 0.06em;
+    margin: 0 0.1em 0 0;
     vertical-align: -0.2em;
 }
 
@@ -817,8 +818,6 @@ html.MenuActive * {
     overflow-y: auto;
     overscroll-behavior: contain;
     background: #111111;
-    border: 1px solid #262626;
-    border-bottom: 0;
 }
 
 .EmojiOption {
