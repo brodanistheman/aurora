@@ -1583,7 +1583,7 @@ function ChooseSuggest() {
 
     var start = SuggestStart;
     var end = Input.selectionStart;
-    var insert = EmojiShortcodes[name] + " ";
+    var insert = EmojiShortcodes[name];
 
     CloseSuggest();
     Input.setSelectionRange(start, end);
