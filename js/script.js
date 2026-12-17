@@ -46,6 +46,8 @@ var ChatStatus = document.getElementById("ChatStatus");
 var Page = document.getElementById("Page");
 var Notice = document.getElementById("Notice");
 var Input = document.getElementById("Input");
+var InputWrap = document.getElementById("InputWrap");
+var InputMirror = document.getElementById("InputMirror");
 var Composer = document.querySelector(".Composer");
 var ReplyBar = document.getElementById("ReplyBar");
 var Menu = document.getElementById("Menu");
@@ -58,6 +60,11 @@ var AttachButton = document.getElementById("Attach");
 var PendingImage = null;
 var PreparingImage = 0;
 var ImageLengthLimit = 400000;
+
+var NativeEmoji = window.matchMedia("(pointer: coarse)").matches;
+var BootWaits = null;
+var BootFinishing = false;
+var BootWaitLimit = 15000;
 
 var ProfileSettingsButton = document.getElementById("ProfileSettingsButton");
 var ChatSignOutButton = document.getElementById("ChatSignOutButton");
@@ -110,11 +117,12 @@ var AvatarOutputSize = 160;
 
 var LoadingScreen = document.getElementById("LoadingScreen");
 var LoadingTimer = null;
+var LoadingFallbackMs = 20000;
 
 function ShowLoading() {
     LoadingScreen.hidden = false;
     clearTimeout(LoadingTimer);
-    LoadingTimer = setTimeout(HideLoading, 10000);
+    LoadingTimer = setTimeout(HideLoading, LoadingFallbackMs);
 }
 
 function HideLoading() {
@@ -122,7 +130,7 @@ function HideLoading() {
     LoadingScreen.hidden = true;
 }
 
-LoadingTimer = setTimeout(HideLoading, 10000);
+LoadingTimer = setTimeout(HideLoading, LoadingFallbackMs);
 
 var SignUpInProgress = false;
 var CurrentUser = null;
@@ -169,7 +177,7 @@ var CropPointers = new Map();
 var CropBackdropPressed = false;
 
 var Icons = {
-    plus:     '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    plus:     '<path d="M5 12h14M12 5v14"/>',
     reply:    '<path d="M20 20v-7a4 4 0 0 0-4-4H4"/><path d="M9 14 4 9l5-5"/>',
     pencil:   '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
     copy:     '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
@@ -178,6 +186,22 @@ var Icons = {
 
 function Icon(name) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + Icons[name] + '</svg>';
+}
+
+function TrackMedia(el) {
+    if (!BootWaits) return;
+    BootWaits.push(new Promise(function (resolve) {
+        ["load", "error", "loadeddata"].forEach(function (type) {
+            el.addEventListener(type, resolve, { once: true });
+        });
+    }));
+}
+
+function BeginWait() {
+    if (!BootWaits) return function () {};
+    var finish;
+    BootWaits.push(new Promise(function (resolve) { finish = resolve; }));
+    return finish;
 }
 
 function GetProfileFallback(uid) {
@@ -207,9 +231,10 @@ function SetAvatar(wrap, url) {
 
     var img = document.createElement("img");
     img.draggable = false;
+    img.onerror = function () { img.remove(); };
+    TrackMedia(img);
     img.src = url;
     img.alt = "";
-    img.onerror = function () { img.remove(); };
     wrap.appendChild(img);
 }
 
@@ -398,11 +423,19 @@ function EmojiImage(emoji) {
     img.alt = emoji;
     img.draggable = false;
     img.onerror = function () { img.replaceWith(document.createTextNode(emoji)); };
+    TrackMedia(img);
     img.src = TwemojiBase + EmojiFile(emoji) + ".svg";
     return img;
 }
 
-function AppendText(el, text) {
+function AppendText(el, text, raw) {
+    if (!raw) text = ReplaceShortcodes(text);
+
+    if (NativeEmoji) {
+        if (text) el.appendChild(document.createTextNode(text));
+        return;
+    }
+
     var last = 0;
 
     Array.from(text.matchAll(EmojiPattern)).forEach(function (match) {
@@ -418,6 +451,16 @@ function AppendText(el, text) {
 function SetEmojiText(el, text) {
     el.textContent = "";
     AppendText(el, text);
+}
+
+function IsEmojiOnly(text) {
+    var count = 0;
+    var rest = text.replace(EmojiPattern, function (match) {
+        if (BareTextSymbols.indexOf(match) !== -1) return "x";
+        count++;
+        return "";
+    });
+    return count > 0 && count <= 27 && !/\S/.test(rest.replace(/[\u200B-\u200D\uFE0F]/g, ""));
 }
 
 var ShortcodePattern = /:([a-z0-9_+-]+):/gi;
@@ -599,6 +642,7 @@ function ShowGif(content, url, width, height, full, failed) {
         if (!el.isConnected) return;
         KeepPlace(failed);
     };
+    TrackMedia(el);
     el.src = url;
     if (full) el.dataset.full = full;
     if (video) {
@@ -668,6 +712,8 @@ function DrawGif(content, m) {
         return;
     }
 
+    var finish = BeginWait();
+
     fetch("https://api.klipy.com/api/v1/" + encodeURIComponent(KlipyKey) + "/gifs/items?slugs=" + encodeURIComponent(gif.slug))
         .then(function (res) { return res.json(); })
         .then(function (json) {
@@ -690,7 +736,8 @@ function DrawGif(content, m) {
             if (pick) ShowGif(content, pick.url, pick.width, pick.height, big, restore);
             else restore();
         })
-        .catch(restore);
+        .catch(restore)
+        .then(finish);
 }
 
 var YouTubeLink = /(?<![\w/.-])(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})(?![\w-])([^\s<]*)/gi;
@@ -708,36 +755,50 @@ function YouTubeStart(rest) {
 function ShowYouTube(content, id, start) {
     var wrap = document.createElement("div");
     wrap.className = "Embed";
+    wrap.dataset.key = id + ":" + start;
 
     var frame = document.createElement("iframe");
-    frame.src = "https://www.youtube.com/embed/" + id + (start ? "?start=" + start : "");
     frame.setAttribute("aria-label", "YouTube video player");
-    frame.loading = "lazy";
+    frame.loading = "eager";
     frame.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
     frame.allowFullscreen = true;
+    TrackMedia(frame);
+    frame.src = "https://www.youtube.com/embed/" + id + (start ? "?start=" + start : "");
 
     wrap.appendChild(frame);
     AddMedia(content, wrap);
 }
 
 function DrawYouTube(content, m) {
-    content.querySelectorAll(".Embed").forEach(function (old) { old.remove(); });
-
     var text = m.text.replace(/\|\|.*?\|\|/g, "");
     var seen = Object.create(null);
+    var wanted = [];
     var match;
     YouTubeLink.lastIndex = 0;
     while ((match = YouTubeLink.exec(text)) !== null) {
         if (seen[match[1]]) continue;
         seen[match[1]] = true;
-        ShowYouTube(content, match[1], YouTubeStart(match[2] || ""));
+        wanted.push({ id: match[1], start: YouTubeStart(match[2] || "") });
     }
+
+    var state = Object.create(null);
+    wanted.forEach(function (w) { state[w.id + ":" + w.start] = "new"; });
+
+    content.querySelectorAll(".Embed").forEach(function (old) {
+        if (state[old.dataset.key] === "new") state[old.dataset.key] = "have";
+        else old.remove();
+    });
+
+    wanted.forEach(function (w) {
+        if (state[w.id + ":" + w.start] === "new") ShowYouTube(content, w.id, w.start);
+    });
 }
 
 function DrawText(el, m) {
     el.textContent = "";
     var shown = ShownText(m);
+    el.classList.toggle("Jumbo", !!shown && IsEmojiOnly(ReplaceShortcodes(shown)));
     if (shown) WriteText(el, shown);
 
     if (m.edited) {
@@ -879,6 +940,7 @@ function AddMessage(m, deferred) {
         photo.className = "Photo";
         photo.draggable = false;
         photo.onerror = function () { photo.remove(); };
+        TrackMedia(photo);
         photo.src = url;
         photo.alt = "";
         content.appendChild(photo);
@@ -1065,14 +1127,54 @@ function GetErrorCode(error) {
     return error.code || error.message;
 }
 
+function SyncMirrorScroll() {
+    var inner = InputMirror.firstChild;
+    if (inner) inner.style.transform = "translateY(" + (-Input.scrollTop) + "px)";
+}
+
+function DrawMirror() {
+    if (NativeEmoji) return;
+    var inner = document.createElement("div");
+    inner.className = "InputMirrorText";
+    AppendText(inner, Input.value, true);
+    inner.appendChild(document.createTextNode("\u200b"));
+    InputMirror.textContent = "";
+    InputMirror.appendChild(inner);
+    SyncMirrorScroll();
+}
+
+function MeasureEmoji() {
+    var probe = document.createElement("span");
+    probe.textContent = "\u{1F600}";
+    probe.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;white-space:pre;";
+    probe.style.font = getComputedStyle(Input).font;
+    document.body.appendChild(probe);
+    var width = probe.getBoundingClientRect().width;
+    probe.remove();
+    if (width) InputMirror.style.setProperty("--EmojiAdvance", width + "px");
+}
+
 function ResizeInput() {
     KeepBottom(function () {
         Input.style.height = "auto";
         if (Input.scrollHeight) Input.style.height = Input.scrollHeight + "px";
     });
+    DrawMirror();
+}
+
+if (!NativeEmoji) {
+    InputWrap.classList.add("Mirrored");
+    MeasureEmoji();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(MeasureEmoji);
+    Input.addEventListener("scroll", SyncMirrorScroll, { passive: true });
+}
+
+function SyncAttach() {
+    AttachButton.disabled = Input.disabled || !!Editing;
 }
 
 function DrawBar() {
+    SyncAttach();
     KeepBottom(function () {
         var target = ReplyingTo === null ? null : Find(ReplyingTo);
         ReplyBar.hidden = ReplyingTo === null && !Editing;
@@ -1412,7 +1514,7 @@ function DrawSuggest() {
 
         var icon = document.createElement("span");
         icon.className = "EmojiOptionIcon";
-        AppendText(icon, EmojiShortcodes[name]);
+        AppendText(icon, EmojiShortcodes[name], true);
         option.appendChild(icon);
 
         var label = document.createElement("span");
@@ -1671,6 +1773,38 @@ document.addEventListener("touchend", function (e) {
 
 document.addEventListener("touchcancel", CancelPress);
 
+var TouchY = 0;
+
+document.addEventListener("touchstart", function (e) {
+    if (e.touches.length === 1) TouchY = e.touches[0].clientY;
+}, { passive: true, capture: true });
+
+document.addEventListener("touchmove", function (e) {
+    if (e.touches.length !== 1 || !e.cancelable) return;
+
+    var y = e.touches[0].clientY;
+    var dy = y - TouchY;
+    TouchY = y;
+
+    if (!e.target.closest) return;
+    if (e.target.closest(".AvatarCropViewport, input[type=range]")) return;
+
+    var box = e.target.closest(".Scroller, .Menu, .EmojiSuggest, .Input, .AuthContainer, .AvatarCropModal");
+    if (!box) {
+        e.preventDefault();
+        return;
+    }
+
+    var max = box.scrollHeight - box.clientHeight;
+    if (max <= 1 || (dy > 0 && box.scrollTop <= 0) || (dy < 0 && box.scrollTop >= max - 1)) {
+        e.preventDefault();
+    }
+}, { passive: false, capture: true });
+
+window.addEventListener("scroll", function () {
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+}, { passive: true });
+
 var Lightbox = document.createElement("div");
 Lightbox.className = "Lightbox";
 Lightbox.hidden = true;
@@ -1838,13 +1972,29 @@ function ListenToPage(page) {
     page.stop = unsubscribe;
 }
 
+function FinishBoot() {
+    if (BootFinishing) return;
+    BootFinishing = true;
+
+    var waits = BootWaits || [];
+    BootWaits = null;
+    var session = ChatSession;
+    var timeout = new Promise(function (resolve) { setTimeout(resolve, BootWaitLimit); });
+
+    Promise.race([Promise.all(waits), timeout]).then(function () {
+        if (session !== ChatSession) return;
+        if (Stuck) ScrollToBottom();
+        HideLoading();
+    });
+}
+
 function SettlePage(page, documents) {
     var committed = documents.filter(function (document) {
         return !document.metadata.hasPendingWrites;
     });
 
     LatestLoaded = true;
-    HideLoading();
+    FinishBoot();
 
     if (committed.length) {
         OldestSnapshot = committed[committed.length - 1];
@@ -1930,6 +2080,8 @@ function StopChat() {
     PendingJump = null;
     Stuck = true;
     Anchor = null;
+    BootWaits = null;
+    BootFinishing = false;
     Page.textContent = "";
 
     ReplyingTo = null;
@@ -1942,13 +2094,14 @@ function StopChat() {
 
 function StartChat() {
     StopChat();
+    BootWaits = [];
     WatchPage(null);
 }
 
 function SetChatAvailable(available) {
     ProfileSettingsButton.disabled = !available;
     Input.disabled = !available;
-    AttachButton.disabled = !available;
+    SyncAttach();
 }
 
 function SetPresenceStatus(status) {
@@ -2619,9 +2772,9 @@ function LoadAuthenticatedUser(user) {
             ChatContainer.hidden = false;
             SetChatAvailable(true);
 
-            StartChat();
-
             ProfileCache.set(user.uid, Object.assign({}, profile, { Uid: user.uid }));
+
+            StartChat();
 
             StartPresence(user);
         })
@@ -2975,6 +3128,7 @@ function SyncViewport() {
 if (IsIOS) {
     var InputTouch = null;
     var NeedsFreshFocus = false;
+    var LastFocusAt = 0;
 
     var MarkFreshFocus = function () { NeedsFreshFocus = true; };
     document.addEventListener("visibilitychange", MarkFreshFocus);
@@ -2982,11 +3136,13 @@ if (IsIOS) {
     window.addEventListener("pageshow", MarkFreshFocus);
     document.addEventListener("touchend", function () { NeedsFreshFocus = false; });
 
+    Input.addEventListener("focus", function () { LastFocusAt = Date.now(); });
+
     Input.addEventListener("touchstart", function (e) {
         if (document.activeElement === Input) {
             var viewport = window.visualViewport;
             var keyboardOpen = viewport && window.innerHeight - viewport.height > 150;
-            if (NeedsFreshFocus || !keyboardOpen) Input.blur();
+            if (NeedsFreshFocus || (!keyboardOpen && Date.now() - LastFocusAt > 1200)) Input.blur();
         }
 
         InputTouch = e.touches.length === 1
@@ -3043,7 +3199,19 @@ Input.addEventListener("keyup", UpdateSuggest);
 Input.addEventListener("click", UpdateSuggest);
 Input.addEventListener("blur", CloseSuggest);
 
+var ShiftHeld = false;
+
+Input.addEventListener("keyup", function () { ShiftHeld = false; });
+
+Input.addEventListener("beforeinput", function (e) {
+    if (e.isComposing || e.inputType !== "insertLineBreak" || ShiftHeld) return;
+    e.preventDefault();
+    Send();
+});
+
 Input.addEventListener("keydown", function (e) {
+    ShiftHeld = e.shiftKey;
+
     if (e.isComposing) return;
 
     if (!EmojiSuggest.hidden) {
@@ -3101,14 +3269,14 @@ Page.addEventListener("pointerdown", function (e) {
 document.addEventListener("pointerup", ReleaseReplyPress, true);
 document.addEventListener("pointercancel", ReleaseReplyPress, true);
 
-function BlurForBackground() {
-    if (document.activeElement === Input) Input.blur();
+function BlurForBackground(e) {
+    if ((document.hidden || (e && e.type === "pagehide")) && document.activeElement === Input) Input.blur();
     SyncViewport();
 }
 
 document.addEventListener("visibilitychange", BlurForBackground);
 window.addEventListener("pagehide", BlurForBackground);
-window.addEventListener("pageshow", BlurForBackground);
+window.addEventListener("pageshow", function () { SyncViewport(); });
 
 ReplyBar.addEventListener("mousedown", function (e) {
     if (document.activeElement === Input) e.preventDefault();
@@ -3128,13 +3296,7 @@ ReplyBar.addEventListener("keydown", function (e) {
 
 AttachButton.innerHTML = Icon("plus");
 
-var TypingOnPress = false;
-var AttachReadyAt = 0;
 var SwallowInputTap = false;
-
-AttachButton.addEventListener("mousedown", function (e) {
-    if (IsTouchDevice() && document.activeElement === Input) e.preventDefault();
-});
 
 Input.addEventListener("focus", function () {
     if (PickerOpen) Input.blur();
@@ -3147,31 +3309,10 @@ Input.addEventListener("touchend", function (e) {
     e.stopImmediatePropagation();
 }, true);
 
-AttachButton.addEventListener("pointerdown", function () {
-    TypingOnPress = document.activeElement === Input;
-});
-
-Input.addEventListener("focus", function () {
-    if (IsTouchDevice()) AttachButton.classList.add("Locked");
-});
-
-Input.addEventListener("blur", function () {
-    AttachButton.classList.remove("Locked");
-    AttachReadyAt = Date.now() + 400;
-});
-
 AttachButton.addEventListener("click", function () {
-    var wasTyping = TypingOnPress || document.activeElement === Input;
-    TypingOnPress = false;
+    if (AttachButton.disabled) return;
     AttachButton.classList.add("Pressed");
     AttachButton.blur();
-
-    if (IsTouchDevice()) {
-        if (wasTyping) return;
-        if (Date.now() < AttachReadyAt) return;
-    }
-
-    if (Editing) return;
     OpenPicker();
 });
 
@@ -3256,7 +3397,7 @@ Scroller.addEventListener("scroll", function () {
     else if (Stuck) ScrollToBottom();
     LastScrollTop = Scroller.scrollTop;
     SaveAnchor();
-    if (Scroller.scrollTop <= 250) LoadOlderMessages();
+    if (Scroller.scrollTop <= 1500) LoadOlderMessages();
 });
 
 window.addEventListener("resize", function () {

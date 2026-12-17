@@ -51,7 +51,10 @@
             </div>
             <div class="InputRow">
                 <button class="Attach" id="Attach" type="button" aria-label="Attach image"></button>
-                <textarea class="Input" id="Input" rows="1" maxlength="10000" placeholder="Message" aria-label="Message" enterkeyhint="send" autocapitalize="sentences"></textarea>
+                <div class="InputWrap" id="InputWrap">
+                    <div class="InputMirror" id="InputMirror" aria-hidden="true"></div>
+                    <textarea class="Input" id="Input" rows="1" maxlength="10000" placeholder="Message" aria-label="Message" enterkeyhint="send" autocapitalize="sentences"></textarea>
+                </div>
             </div>
             <input type="file" id="File" accept="image/*" hidden>
         </div>

@@ -23,6 +23,11 @@ html {
     --thread-line: rgba(136, 136, 136, 0.3);
 }
 
+html,
+body {
+    overscroll-behavior: none;
+}
+
 body,
 textarea {
     font-variant-ligatures: no-contextual;
@@ -47,7 +52,7 @@ body {
     flex-direction: column;
     background: #000;
     color: #ededed;
-    font-family: 'Inter', Arial, sans-serif;
+    font-family: 'Inter', Arial, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
     font-size: 13px;
     -webkit-text-size-adjust: 100%;
 }
@@ -276,6 +281,20 @@ strong {
     text-decoration: underline;
 }
 
+.Text.Jumbo {
+    font-size: 28px;
+    line-height: 36px;
+}
+
+.Text.Jumbo .Line {
+    min-height: 36px;
+}
+
+.Text.Jumbo .Emoji {
+    margin: 0 0.06em;
+    vertical-align: -0.2em;
+}
+
 .Photo {
     display: block;
     width: auto;
@@ -455,8 +474,11 @@ html.MenuActive * {
     outline: none;
 }
 
-.Attach.Locked {
-    color: var(--thread-line);
+.Attach:disabled {
+    opacity: 1;
+    color: #383838;
+    cursor: default;
+    pointer-events: none;
 }
 
 .Attach svg {
@@ -466,18 +488,51 @@ html.MenuActive * {
 }
 
 @media (hover: hover) {
-    .Attach:hover:not(.Pressed) {
+    .Attach:hover:not(.Pressed):not(:disabled) {
         background: #ffffff0a;
     }
 }
 
-.Attach:active {
+.Attach:active:not(:disabled) {
     background: #ffffff13;
+}
+
+.InputWrap {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}
+
+.InputMirror {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    padding: 16px;
+    pointer-events: none;
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 21px;
+    color: #ededed;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+.InputMirror .Emoji {
+    width: var(--EmojiAdvance, 1.25em);
+    height: 1.2em;
+    margin: 0;
+    vertical-align: -0.2em;
+}
+
+.InputWrap:not(.Mirrored) .InputMirror {
+    display: none;
 }
 
 .Input {
     display: block;
     flex: 1;
+    width: 100%;
     min-width: 0;
     max-height: 137px;
     padding: 16px;
@@ -491,6 +546,17 @@ html.MenuActive * {
     font-family: inherit;
     font-size: 16px;
     line-height: 21px;
+}
+
+.InputWrap.Mirrored .Input {
+    position: relative;
+    color: transparent;
+    caret-color: #ededed;
+}
+
+.InputWrap.Mirrored .Input::selection {
+    background: #ffffff30;
+    color: transparent;
 }
 
 .Input::placeholder {
