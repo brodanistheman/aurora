@@ -2770,8 +2770,21 @@ function SyncViewport() {
 
 if (IsIOS) {
     var InputTouch = null;
+    var NeedsFreshFocus = false;
+
+    var MarkFreshFocus = function () { NeedsFreshFocus = true; };
+    document.addEventListener("visibilitychange", MarkFreshFocus);
+    window.addEventListener("pagehide", MarkFreshFocus);
+    window.addEventListener("pageshow", MarkFreshFocus);
+    document.addEventListener("touchend", function () { NeedsFreshFocus = false; });
 
     Input.addEventListener("touchstart", function (e) {
+        if (document.activeElement === Input) {
+            var viewport = window.visualViewport;
+            var keyboardOpen = viewport && window.innerHeight - viewport.height > 150;
+            if (NeedsFreshFocus || !keyboardOpen) Input.blur();
+        }
+
         InputTouch = e.touches.length === 1
             ? { x: e.touches[0].clientX, y: e.touches[0].clientY, time: Date.now() }
             : null;
@@ -2846,7 +2859,7 @@ function ReleaseReplyPress() {
     PressedReply = null;
     if (item) setTimeout(function () {
         if (PressedReply !== item) item.classList.remove("ReplyPressed");
-    }, 250);
+    }, 60);
 }
 
 Page.addEventListener("pointerdown", function (e) {
