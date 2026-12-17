@@ -1,4 +1,5 @@
 import { Auth, Db, RealtimeDb } from "./firebase.js";
+import { EmojiShortcodes } from "./emojis.js";
 
 import {
     createUserWithEmailAndPassword,
@@ -48,6 +49,7 @@ var Input = document.getElementById("Input");
 var Composer = document.querySelector(".Composer");
 var ReplyBar = document.getElementById("ReplyBar");
 var Menu = document.getElementById("Menu");
+var EmojiSuggest = document.getElementById("EmojiSuggest");
 var PendingBar = document.getElementById("Pending");
 var PendingImg = document.getElementById("PendingImg");
 var PendingTile = document.getElementById("PendingTile");
@@ -220,7 +222,7 @@ function Avatar(user, uid) {
 }
 
 function SetAuthor(name, user) {
-    name.querySelector(".Name").textContent = user.name;
+    SetEmojiText(name.querySelector(".Name"), user.name);
 }
 
 function EnsureProfileListener(uid) {
@@ -371,6 +373,62 @@ function TrimLink(url) {
     return url;
 }
 
+var TwemojiBase = "https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/";
+
+var EmojiPattern = /(?:\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:[\u{E0020}-\u{E007E}]+\u{E007F})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*)/gu;
+
+var BareTextSymbols = ["\u00A9", "\u00AE", "\u2122"];
+
+var EmojiFileFixes = {
+    "1f441-fe0f-200d-1f5e8-fe0f": "1f441-200d-1f5e8"
+};
+
+function EmojiFile(emoji) {
+    var points = Array.from(emoji).map(function (c) { return c.codePointAt(0); });
+    if (emoji.indexOf("\u200D") === -1) {
+        points = points.filter(function (p) { return p !== 0xFE0F; });
+    }
+    var name = points.map(function (p) { return p.toString(16); }).join("-");
+    return EmojiFileFixes[name] || name;
+}
+
+function EmojiImage(emoji) {
+    var img = document.createElement("img");
+    img.className = "Emoji";
+    img.alt = emoji;
+    img.draggable = false;
+    img.onerror = function () { img.replaceWith(document.createTextNode(emoji)); };
+    img.src = TwemojiBase + EmojiFile(emoji) + ".svg";
+    return img;
+}
+
+function AppendText(el, text) {
+    var last = 0;
+
+    Array.from(text.matchAll(EmojiPattern)).forEach(function (match) {
+        if (BareTextSymbols.indexOf(match[0]) !== -1) return;
+        if (match.index > last) el.appendChild(document.createTextNode(text.slice(last, match.index)));
+        el.appendChild(EmojiImage(match[0]));
+        last = match.index + match[0].length;
+    });
+
+    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+}
+
+function SetEmojiText(el, text) {
+    el.textContent = "";
+    AppendText(el, text);
+}
+
+var ShortcodePattern = /:([a-z0-9_+-]+):/gi;
+
+function ReplaceShortcodes(text) {
+    return text.replace(ShortcodePattern, function (match, name) {
+        var key = name.toLowerCase();
+        return Object.prototype.hasOwnProperty.call(EmojiShortcodes, key) ? EmojiShortcodes[key] : match;
+    });
+}
+
 function WriteInline(el, text, preview, inLink) {
     function at(m) { return m ? m.index : Infinity; }
 
@@ -382,7 +440,7 @@ function WriteInline(el, text, preview, inLink) {
         if (first === Infinity) break;
 
         if (spoiler && spoiler.index === first) {
-            el.appendChild(document.createTextNode(text.slice(0, spoiler.index)));
+            AppendText(el, text.slice(0, spoiler.index));
             var hidden = document.createElement("span");
             hidden.className = "Spoiler";
             if (!preview) {
@@ -397,7 +455,7 @@ function WriteInline(el, text, preview, inLink) {
             var named = link[2] !== undefined;
             var shown = named ? link[1] : TrimLink(link[0]);
             var url = named ? link[2] : shown.replace(/^www\./i, "https://www.");
-            el.appendChild(document.createTextNode(text.slice(0, link.index)));
+            AppendText(el, text.slice(0, link.index));
             var anchor = document.createElement(preview ? "span" : "a");
             if (preview) {
                 anchor.className = "Link";
@@ -411,7 +469,7 @@ function WriteInline(el, text, preview, inLink) {
             el.appendChild(anchor);
             text = text.slice(link.index + (named ? link[0].length : shown.length));
         } else {
-            el.appendChild(document.createTextNode(text.slice(0, style.index)));
+            AppendText(el, text.slice(0, style.index));
             var outer = document.createElement(style[3] !== undefined ? "em" : style[4] !== undefined ? "u" : style[5] !== undefined ? "s" : "strong");
             var inner = outer;
             if (style[1] !== undefined) inner = outer.appendChild(document.createElement("em"));
@@ -420,7 +478,7 @@ function WriteInline(el, text, preview, inLink) {
             text = text.slice(style.index + style[0].length);
         }
     }
-    el.appendChild(document.createTextNode(text));
+    AppendText(el, text);
 }
 
 function WriteText(el, text) {
@@ -474,7 +532,7 @@ function DrawPreview(reply, id) {
         var name = document.createElement("span");
         name.className = "ReplyName";
         name.dataset.user = target.uid;
-        name.textContent = user.name;
+        SetEmojiText(name, user.name);
         text.appendChild(name);
         var snippet = document.createElement("span");
         snippet.className = "ReplySnippet ReplyJump";
@@ -1105,6 +1163,8 @@ function SetPending(file) {
 }
 
 function SetInput(value) {
+    SuggestDismissed = "";
+    CloseSuggest();
     Input.value = value;
     ResizeInput();
 }
@@ -1184,6 +1244,7 @@ function Send() {
     if (!CurrentUser || Input.disabled) return;
 
     var text = Input.value.trim().replace(/(\n>[ \t]*)+$/, "").trim();
+    text = ReplaceShortcodes(text);
 
     if (text.length > MessageLengthLimit) {
         ShowNotice("Messages Cannot Exceed 10,000 Characters.");
@@ -1288,6 +1349,149 @@ function ContinueQuote() {
         ResizeInput();
     }
     return true;
+}
+
+var EmojiNames = Object.keys(EmojiShortcodes);
+var SuggestMatches = [];
+var SuggestIndex = 0;
+var SuggestStart = -1;
+var SuggestQuery = "";
+var SuggestLimit = 8;
+var SuggestDismissed = "";
+
+function FindEmojiMatches(query) {
+    var exact = [];
+    var starts = [];
+    var contains = [];
+
+    EmojiNames.forEach(function (name) {
+        if (name === query) exact.push(name);
+        else if (name.indexOf(query) === 0) starts.push(name);
+        else if (name.indexOf(query) !== -1) contains.push(name);
+    });
+
+    starts.sort(function (a, b) { return a.length - b.length; });
+    return exact.concat(starts, contains).slice(0, SuggestLimit);
+}
+
+function CloseSuggest() {
+    if (EmojiSuggest.hidden && SuggestStart === -1) return;
+    SuggestStart = -1;
+    SuggestQuery = "";
+    SuggestMatches = [];
+    EmojiSuggest.hidden = true;
+    EmojiSuggest.textContent = "";
+}
+
+function MarkSuggest(reveal) {
+    Array.prototype.forEach.call(EmojiSuggest.children, function (option, i) {
+        option.classList.toggle("Selected", i === SuggestIndex);
+        option.setAttribute("aria-selected", i === SuggestIndex ? "true" : "false");
+    });
+
+    var current = EmojiSuggest.children[SuggestIndex];
+    if (!current || !reveal) return;
+
+    var bottom = current.offsetTop + current.offsetHeight;
+    if (current.offsetTop < EmojiSuggest.scrollTop) {
+        EmojiSuggest.scrollTop = current.offsetTop;
+    } else if (bottom > EmojiSuggest.scrollTop + EmojiSuggest.clientHeight) {
+        EmojiSuggest.scrollTop = bottom - EmojiSuggest.clientHeight;
+    }
+}
+
+function DrawSuggest() {
+    EmojiSuggest.textContent = "";
+
+    SuggestMatches.forEach(function (name, i) {
+        var option = document.createElement("button");
+        option.type = "button";
+        option.className = "EmojiOption";
+        option.tabIndex = -1;
+        option.setAttribute("role", "option");
+
+        var icon = document.createElement("span");
+        icon.className = "EmojiOptionIcon";
+        AppendText(icon, EmojiShortcodes[name]);
+        option.appendChild(icon);
+
+        var label = document.createElement("span");
+        label.className = "EmojiOptionName";
+        label.textContent = ":" + name + ":";
+        option.appendChild(label);
+
+        option.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        option.addEventListener("mousemove", function () {
+            if (SuggestIndex === i) return;
+            SuggestIndex = i;
+            MarkSuggest(false);
+        });
+        option.addEventListener("click", function () {
+            SuggestIndex = i;
+            ChooseSuggest();
+        });
+
+        EmojiSuggest.appendChild(option);
+    });
+
+    EmojiSuggest.hidden = false;
+    EmojiSuggest.scrollTop = 0;
+    MarkSuggest(false);
+}
+
+function UpdateSuggest() {
+    if (Input.disabled || document.activeElement !== Input || Input.selectionStart !== Input.selectionEnd) {
+        CloseSuggest();
+        return;
+    }
+
+    var caret = Input.selectionStart;
+    var match = Input.value.slice(0, caret).match(/(^|\s):([a-z0-9_+-]{2,})$/i);
+
+    if (!match) {
+        SuggestDismissed = "";
+        CloseSuggest();
+        return;
+    }
+
+    var query = match[2].toLowerCase();
+    var start = caret - match[2].length - 1;
+
+    if (SuggestDismissed === start + ":" + query) return;
+
+    if (query === SuggestQuery && start === SuggestStart && !EmojiSuggest.hidden) return;
+
+    var matches = FindEmojiMatches(query);
+
+    if (!matches.length) {
+        CloseSuggest();
+        return;
+    }
+
+    SuggestStart = start;
+    SuggestQuery = query;
+    SuggestMatches = matches;
+    SuggestIndex = 0;
+    DrawSuggest();
+}
+
+function ChooseSuggest() {
+    var name = SuggestMatches[SuggestIndex];
+    if (!name || SuggestStart < 0) return;
+
+    var start = SuggestStart;
+    var end = Input.selectionStart;
+    var insert = EmojiShortcodes[name] + " ";
+
+    CloseSuggest();
+    Input.setSelectionRange(start, end);
+
+    if (!document.execCommand("insertText", false, insert)) {
+        Input.setRangeText(insert, start, end, "end");
+        ResizeInput();
+    }
+
+    if (document.activeElement !== Input) FocusInput();
 }
 
 var MenuItem = null;
@@ -2834,9 +3038,34 @@ window.addEventListener("orientationchange", SyncViewport, { passive: true });
 SyncViewport();
 
 Input.addEventListener("input", ResizeInput);
+Input.addEventListener("input", UpdateSuggest);
+Input.addEventListener("keyup", UpdateSuggest);
+Input.addEventListener("click", UpdateSuggest);
+Input.addEventListener("blur", CloseSuggest);
 
 Input.addEventListener("keydown", function (e) {
     if (e.isComposing) return;
+
+    if (!EmojiSuggest.hidden) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            SuggestIndex = (SuggestIndex + (e.key === "ArrowDown" ? 1 : -1) + SuggestMatches.length) % SuggestMatches.length;
+            MarkSuggest(true);
+            return;
+        }
+        if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey && !IsTouchDevice())) {
+            e.preventDefault();
+            ChooseSuggest();
+            return;
+        }
+        if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            SuggestDismissed = SuggestStart + ":" + SuggestQuery;
+            CloseSuggest();
+            return;
+        }
+    }
 
     if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
