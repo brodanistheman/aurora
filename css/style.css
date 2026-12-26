@@ -1554,3 +1554,19 @@ button:disabled {
         padding-left: 16px;
     }
 }
+.Pending { display: flex; gap: 8px; overflow-x: auto; }
+.PendingTile { flex: 0 1 auto; min-width: 0; padding: 0; border: 0; background: none; }
+.Typing { padding: 4px 16px; font-size: 12px; color: var(--Muted); }
+.JumpButton { position: absolute; right: 0; bottom: calc(100% + 8px); height: 34px; }
+.Item.NewStart { margin-top: 16px; border-top: 1px solid #ff4545; padding-top: 16px; }
+.Item.NewStart:not(.HasReply) .Connector { display: none; }
+.Popup { position: fixed; inset: 0; z-index: 15; display: flex; padding: 16px; background: #000c; }
+.PopupCard { width: 100%; max-width: 320px; max-height: 100%; margin: auto; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: var(--Surface); border: 1px solid var(--Border); }
+.PopupCard > * { flex-shrink: 0; }
+.PopupCard h2, .PopupCard p { margin: 0; overflow-wrap: anywhere; }
+.Person { position: relative; align-self: flex-start; }
+.Dot { position: absolute; right: 0; bottom: 0; z-index: 2; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--Surface); background: #666; }
+.Dot.Online { background: #43b581; }
+.Dot.Away { background: #e0a83a; }
+.PersonRow { display: flex; align-items: center; gap: 12px; padding: 4px 0; border: 0; background: none; color: inherit; text-align: left; }
+.PersonRow small { margin-left: auto; color: var(--Muted); }

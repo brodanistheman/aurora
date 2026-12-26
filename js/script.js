@@ -53,13 +53,12 @@ var ReplyBar = document.getElementById("ReplyBar");
 var Menu = document.getElementById("Menu");
 var EmojiSuggest = document.getElementById("EmojiSuggest");
 var PendingBar = document.getElementById("Pending");
-var PendingImg = document.getElementById("PendingImg");
-var PendingTile = document.getElementById("PendingTile");
 var FileInput = document.getElementById("File");
 var AttachButton = document.getElementById("Attach");
-var PendingImage = null;
+var PendingImages = [];
+var ImageBatch = 0;
 var PreparingImage = 0;
-var ImageLengthLimit = 400000;
+var ImageLengthLimit = 240000;
 
 var NativeEmoji = window.matchMedia("(pointer: coarse)").matches;
 var BootWaits = null;
@@ -204,6 +203,164 @@ function BeginWait() {
     return finish;
 }
 
+var Statuses = new Map();
+var TypingUids = [];
+var PeopleUnsubscribe = null;
+var TypingRef = null;
+var TypingTimer = null;
+var Unseen = 0;
+var DividerSeen = true;
+
+function Make(tag, className, text, parent) {
+    var el = document.createElement(tag);
+    el.className = className;
+    if (text) el.textContent = text;
+    if (parent) parent.appendChild(el);
+    return el;
+}
+
+var PeopleButton = Make("button", "Button Secondary HeaderAction", "Online");
+PeopleButton.type = "button";
+document.querySelector(".ChatHeaderActions").prepend(PeopleButton);
+var TypingLine = Make("div", "Typing", "");
+TypingLine.hidden = true;
+document.querySelector(".Field").prepend(TypingLine);
+var JumpButton = Make("button", "Button Secondary JumpButton", "", document.querySelector(".Field"));
+JumpButton.type = "button";
+JumpButton.hidden = true;
+var Popup = Make("div", "Popup", "", document.body);
+Popup.hidden = true;
+
+PeopleButton.addEventListener("click", function () { OpenUser(""); });
+Popup.addEventListener("click", function (e) { if (e.target === Popup) Popup.hidden = true; });
+JumpButton.addEventListener("mousedown", function (e) { e.preventDefault(); });
+JumpButton.addEventListener("click", function () { ScrollToBottom(); });
+document.addEventListener("visibilitychange", function () { SyncJump(); });
+
+function OpenUser(uid) {
+    CloseMenu();
+    if (uid) EnsureProfileListener(uid);
+    Popup.dataset.uid = uid;
+    Popup.hidden = false;
+    DrawPopup();
+}
+
+function PersonAvatar(uid, parent) {
+    var wrap = Make("span", "Person", "", parent);
+    wrap.appendChild(Avatar(GetUser(uid), uid));
+    Make("i", "Dot " + (Statuses.get(uid) || "Offline"), "", wrap);
+}
+
+function DrawPopup() {
+    if (Popup.hidden) return;
+    var uid = Popup.dataset.uid;
+    Popup.textContent = "";
+    var card = Make("div", "PopupCard", "", Popup);
+    var close = Make("button", "Button Secondary", "Close");
+    close.type = "button";
+    close.onclick = function () { Popup.hidden = true; };
+
+    if (uid) {
+        var profile = ProfileCache.get(uid) || {};
+        PersonAvatar(uid, card);
+        SetEmojiText(Make("h2", "", "", card), GetUser(uid).name);
+        if (profile.Username) Make("p", "", "@" + profile.Username, card);
+        Make("p", "", Statuses.get(uid) || "Offline", card);
+        if (profile.CreatedAt && profile.CreatedAt.toDate) {
+            Make("p", "", "Joined " + profile.CreatedAt.toDate().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }), card);
+        }
+    } else {
+        Make("h2", "", "Online now", card);
+        if (!Statuses.size) Make("p", "", "Nobody is showing as online.", card);
+        Statuses.forEach(function (status, id) {
+            var row = Make("button", "PersonRow", "", card);
+            row.type = "button";
+            PersonAvatar(id, row);
+            SetEmojiText(Make("span", "", "", row), GetUser(id).name);
+            Make("small", "", status, row);
+            row.onclick = function () { OpenUser(id); };
+        });
+    }
+    card.appendChild(close);
+}
+
+function DrawPeople() {
+    PeopleButton.textContent = Statuses.size + " online";
+    var names = TypingUids.map(function (uid) { return GetUser(uid).name; });
+    KeepBottom(function () {
+        TypingLine.hidden = !names.length;
+        TypingLine.textContent = names.length > 3 ? "Several people are typing…"
+            : names.join(", ") + (names.length === 1 ? " is typing…" : " are typing…");
+    });
+    DrawPopup();
+}
+
+function WatchPeople() {
+    PeopleUnsubscribe = OnDatabaseValue(DatabaseRef(RealtimeDb, "Presence"), function (snapshot) {
+        var all = snapshot.val() || {};
+        Statuses = new Map();
+        TypingUids = [];
+        Object.keys(all).forEach(function (uid) {
+            var connections = Object.values(all[uid]);
+            var online = connections.some(function (c) { return c.Status === "Online"; });
+            Statuses.set(uid, online ? "Online" : "Away");
+            if (uid !== CurrentUser.uid && connections.some(function (c) { return c.Typing; })) TypingUids.push(uid);
+            EnsureProfileListener(uid);
+        });
+        DrawPeople();
+    }, function () {
+        ShowNotice("Unable To Load Online Users.");
+    });
+}
+
+function StopPeople() {
+    if (PeopleUnsubscribe) PeopleUnsubscribe();
+    PeopleUnsubscribe = null;
+    Statuses = new Map();
+    TypingUids = [];
+    Popup.hidden = true;
+    Unseen = 0;
+    DividerSeen = true;
+    JumpButton.hidden = true;
+    DrawPeople();
+}
+
+function SetTyping(typing) {
+    clearTimeout(TypingTimer);
+    if (typing) TypingTimer = setTimeout(function () { SetTyping(false); }, 4000);
+    var ref = PresenceConnectionRef;
+    if (!ref || typing === (TypingRef === ref)) return;
+    TypingRef = typing ? ref : null;
+    UpdateDatabaseValues(ref, { Typing: typing || null }).catch(function () {});
+}
+
+function SyncJump() {
+    if (Stuck) {
+        Unseen = 0;
+        if (!document.hidden) DividerSeen = true;
+    }
+    JumpButton.hidden = Stuck;
+    JumpButton.textContent = Unseen ? "↓ " + Unseen + " new" : "↓ Latest";
+}
+
+function ClearDivider() {
+    var old = Page.querySelector(".NewStart");
+    if (old) old.classList.remove("NewStart");
+}
+
+function NoteArrival(id) {
+    var item = GetItem(id);
+    if (!item || item !== Page.lastElementChild || item.dataset.uid === CurrentUser.uid) return;
+    if (Stuck && !document.hidden) return;
+    if (DividerSeen || !Page.querySelector(".NewStart")) {
+        ClearDivider();
+        item.classList.add("NewStart");
+        DividerSeen = false;
+    }
+    if (!Stuck) Unseen++;
+    SyncJump();
+}
+
 function GetProfileFallback(uid) {
     return {
         Username: "Account Deleted",
@@ -296,6 +453,7 @@ function UpdateMessageProfiles(uid) {
         });
 
         if (ReplyingTo !== null) DrawBar();
+        DrawPeople();
     });
 }
 
@@ -1035,6 +1193,7 @@ function ScrollToBottom() {
     Anchor = null;
     Scroller.scrollTo({ top: Scroller.scrollHeight, behavior: "instant" });
     LastScrollTop = Scroller.scrollTop;
+    SyncJump();
 }
 
 function KeepBottom(change) {
@@ -1186,15 +1345,26 @@ function DrawBar() {
 
 function DrawPending() {
     KeepBottom(function () {
-        PendingBar.hidden = !PendingImage;
-        if (PendingImage) PendingImg.src = PendingImage;
-        else PendingImg.removeAttribute("src");
+        PendingBar.textContent = "";
+        PendingBar.hidden = !PendingImages.length;
+        PendingImages.forEach(function (data) {
+            var tile = Make("button", "PendingTile", "", PendingBar);
+            tile.type = "button";
+            tile.setAttribute("aria-label", "Remove image");
+            Make("img", "", "", tile).src = data;
+            tile.onclick = function () {
+                PendingImages.splice(PendingImages.indexOf(data), 1);
+                DrawPending();
+                FocusInput();
+            };
+        });
     });
 }
 
 function ClearPending() {
+    ImageBatch++;
     PreparingImage = 0;
-    PendingImage = null;
+    PendingImages = [];
     DrawPending();
 }
 
@@ -1241,30 +1411,32 @@ function CompressImage(file) {
     });
 }
 
-var ImageRequest = 0;
 
-function SetPending(file) {
-    if (!file || !/^image\//.test(file.type)) return;
+function SetPending(files) {
     if (!CurrentUser || Input.disabled || Editing || ChatContainer.hidden) return;
+    var images = Array.from(files || []).filter(function (f) { return /^image\//.test(f.type); });
+    var room = Math.max(0, 4 - PendingImages.length - PreparingImage);
+    if (images.length > room) ShowNotice("You Can Attach Up To 4 Images.");
+    var batch = ImageBatch;
 
-    var request = ++ImageRequest;
-    var session = ChatSession;
-    PreparingImage = request;
-
-    CompressImage(file).then(function (data) {
-        if (session !== ChatSession || PreparingImage !== request) return;
-        PreparingImage = 0;
-        PendingImage = data;
-        DrawPending();
-        if (!IsTouchDevice()) FocusInput();
-    }, function () {
-        if (session !== ChatSession || PreparingImage !== request) return;
-        PreparingImage = 0;
-        ShowNotice("Unable To Use This Image.");
+    images.slice(0, room).forEach(function (file) {
+        PreparingImage++;
+        CompressImage(file).then(function (data) {
+            if (batch !== ImageBatch) return;
+            PreparingImage--;
+            PendingImages.push(data);
+            DrawPending();
+            if (!IsTouchDevice()) FocusInput();
+        }, function () {
+            if (batch !== ImageBatch) return;
+            PreparingImage--;
+            ShowNotice("Unable To Use This Image.");
+        });
     });
 }
 
 function SetInput(value) {
+    SetTyping(false);
     SuggestDismissed = "";
     CloseSuggest();
     Input.value = value;
@@ -1372,8 +1544,9 @@ function Send() {
         return;
     }
 
-    var image = PendingImage;
-    if (!text && !image) return;
+    var images = PendingImages.slice();
+    if (!text && !images.length) return;
+    ClearDivider();
 
     HideNotice();
 
@@ -1390,7 +1563,7 @@ function Send() {
         Uid: CurrentUser.uid,
         Content: text,
         Type: "Text",
-        Attachments: image ? [image] : [],
+        Attachments: images,
         CreatedAt: serverTimestamp(),
         UpdatedAt: null,
         ReplyTo: replyTo
@@ -1398,8 +1571,8 @@ function Send() {
         if (session !== ChatSession) return;
         ShowNotice("Unable To Send Message: " + GetErrorCode(error));
         if (text) ReturnText(text, replyTo);
-        if (image && !PendingImage) {
-            PendingImage = image;
+        if (images.length && !PendingImages.length) {
+            PendingImages = images;
             DrawPending();
         }
     });
@@ -1789,7 +1962,7 @@ document.addEventListener("touchmove", function (e) {
     if (!e.target.closest) return;
     if (e.target.closest(".AvatarCropViewport, input[type=range]")) return;
 
-    var box = e.target.closest(".Scroller, .Menu, .EmojiSuggest, .Input, .AuthContainer, .AvatarCropModal");
+    var box = e.target.closest(".Scroller, .Menu, .EmojiSuggest, .Input, .PopupCard, .AuthContainer, .AvatarCropModal");
     if (!box) {
         e.preventDefault();
         return;
@@ -1953,7 +2126,9 @@ function ListenToPage(page) {
                             }
                         }).catch(function () {});
                     } else {
+                        var isNew = LatestLoaded && !ById[change.doc.id];
                         UpsertMessage(ReadMessage(change.doc), false);
+                        if (isNew) NoteArrival(change.doc.id);
                     }
                 });
             });
@@ -2059,6 +2234,7 @@ function LoadOlderMessages() {
 
 function StopChat() {
     ChatSession += 1;
+    StopPeople();
 
     MessagePages.forEach(function (page) { if (page.stop) page.stop(); });
     ParentListeners.forEach(function (unsubscribe) { unsubscribe(); });
@@ -2096,10 +2272,12 @@ function StartChat() {
     StopChat();
     BootWaits = [];
     WatchPage(null);
+    WatchPeople();
 }
 
 function SetChatAvailable(available) {
     ProfileSettingsButton.disabled = !available;
+    PeopleButton.disabled = !available;
     Input.disabled = !available;
     SyncAttach();
 }
@@ -3195,6 +3373,8 @@ SyncViewport();
 
 Input.addEventListener("input", ResizeInput);
 Input.addEventListener("input", UpdateSuggest);
+Input.addEventListener("input", function () { SetTyping(!!Input.value && !Editing); });
+Input.addEventListener("blur", function () { SetTyping(false); });
 Input.addEventListener("keyup", UpdateSuggest);
 Input.addEventListener("click", UpdateSuggest);
 Input.addEventListener("blur", CloseSuggest);
@@ -3295,6 +3475,7 @@ ReplyBar.addEventListener("keydown", function (e) {
 });
 
 AttachButton.innerHTML = Icon("plus");
+FileInput.multiple = true;
 
 var SwallowInputTap = false;
 
@@ -3328,27 +3509,15 @@ document.addEventListener("touchstart", function (e) {
 
 FileInput.addEventListener("change", function () {
     ClosePicker();
-    SetPending(FirstImage(FileInput.files));
+    SetPending(FileInput.files);
     FileInput.value = "";
-});
-
-PendingTile.addEventListener("click", function () {
-    ClearPending();
-    FocusInput();
-});
-
-PendingTile.addEventListener("keydown", function (e) {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    e.preventDefault();
-    ClearPending();
-    FocusInput();
 });
 
 Input.addEventListener("paste", function (e) {
     var file = FirstImage(e.clipboardData && e.clipboardData.files);
     if (!file) return;
     e.preventDefault();
-    SetPending(file);
+    SetPending(e.clipboardData.files);
 });
 
 document.addEventListener("dragover", function (e) {
@@ -3359,15 +3528,12 @@ document.addEventListener("drop", function (e) {
     var file = FirstImage(e.dataTransfer && e.dataTransfer.files);
     if (!file) return;
     e.preventDefault();
-    SetPending(file);
+    SetPending(e.dataTransfer.files);
 });
 
 document.addEventListener("dragstart", function (e) {
     if (e.target.closest && e.target.closest(".Photo, .Gif, .Embed, .Lightbox")) e.preventDefault();
 });
-
-function OpenUser(uid) {
-}
 
 document.addEventListener("click", function (e) {
     var name = e.target.closest(".Item .Name, .Item .Avatar");
@@ -3397,6 +3563,7 @@ Scroller.addEventListener("scroll", function () {
     else if (Stuck) ScrollToBottom();
     LastScrollTop = Scroller.scrollTop;
     SaveAnchor();
+    SyncJump();
     if (Scroller.scrollTop <= 1500) LoadOlderMessages();
 });
 
@@ -3419,7 +3586,8 @@ document.addEventListener("click", function (e) {
 document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || e.isComposing) return;
 
-    if (!AvatarCropModal.hidden) CancelAvatarCrop();
+    if (!Popup.hidden) Popup.hidden = true;
+    else if (!AvatarCropModal.hidden) CancelAvatarCrop();
     else if (!AuthContainer.hidden) {
         if (!AuthenticatedView.hidden) CloseSettings();
     } else if (!Lightbox.hidden) CloseLightbox();
@@ -3427,7 +3595,7 @@ document.addEventListener("keydown", function (e) {
         var item = Menu.contains(document.activeElement) ? MenuItem : null;
         CloseMenu();
         if (item) item.focus({ preventScroll: true });
-    } else if (PendingImage || PreparingImage) ClearPending();
+    } else if (PendingImages.length || PreparingImage) ClearPending();
     else if (Editing || ReplyingTo !== null) CancelBar();
 });
 
