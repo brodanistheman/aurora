@@ -223,8 +223,8 @@ var PeopleButton = Make("button", "Button Secondary HeaderAction", "Online");
 PeopleButton.type = "button";
 document.querySelector(".ChatHeaderActions").prepend(PeopleButton);
 var TypingLine = Make("div", "Typing", "");
-TypingLine.hidden = true;
-document.querySelector(".Field").prepend(TypingLine);
+TypingLine.setAttribute("aria-live", "polite");
+Composer.prepend(TypingLine);
 var JumpButton = Make("button", "Button Secondary JumpButton", "", document.querySelector(".Field"));
 JumpButton.type = "button";
 JumpButton.hidden = true;
@@ -288,7 +288,7 @@ function DrawPeople() {
     PeopleButton.textContent = Statuses.size + " online";
     KeepBottom(function () {
         var count = TypingUids.length;
-        TypingLine.hidden = !count;
+        TypingLine.classList.toggle("Active", !!count);
         TypingLine.textContent = "";
         if (!count) return;
         var dots = Make("span", "TypingDots", "", TypingLine);
@@ -1369,7 +1369,16 @@ function MeasureEmoji() {
     if (width) InputMirror.style.setProperty("--EmojiAdvance", width + "px");
 }
 
+function SyncSend() {
+    var button = document.getElementById("Send");
+    var empty = !Input.value.trim() && !PendingImages.length;
+    button.classList.toggle("Empty", empty);
+    button.tabIndex = empty ? -1 : 0;
+    button.setAttribute("aria-disabled", String(empty));
+}
+
 function ResizeInput() {
+    SyncSend();
     KeepBottom(function () {
         Input.style.height = "auto";
         if (Input.scrollHeight) Input.style.height = Input.scrollHeight + "px";
@@ -1386,6 +1395,7 @@ if (!NativeEmoji) {
 
 function SyncAttach() {
     AttachButton.disabled = Input.disabled || !!Editing;
+    AttachButton.classList.toggle("Empty", PendingImages.length >= 4);
 }
 
 function DrawBar() {
@@ -1403,6 +1413,8 @@ function DrawBar() {
 }
 
 function DrawPending() {
+    SyncSend();
+    SyncAttach();
     KeepBottom(function () {
         PendingBar.textContent = "";
         PendingBar.hidden = !PendingImages.length;
@@ -2982,11 +2994,18 @@ function MigrateUserProfile(user) {
     });
 }
 
+function DrawTypingPreview() {
+    SetEmojiText(document.getElementById("PreviewName"), ProfileDisplayName.value.trim() || "Display Name");
+    document.getElementById("PreviewWord").textContent =
+        document.getElementById("ProfileTypingText").value.trim() || "typing";
+}
+
 function ResetProfileForm() {
     ProfileUsername.value = (CurrentProfile && CurrentProfile.Username) || "";
     ProfileDisplayName.value = (CurrentProfile && CurrentProfile.DisplayName) || "";
 
     document.getElementById("ProfileTypingText").value = (CurrentProfile && CurrentProfile.TypingText) || "";
+    DrawTypingPreview();
 
     SelectedAvatarUrl = "";
     ProfileAvatarFile.value = "";
@@ -3607,7 +3626,7 @@ Input.addEventListener("touchend", function (e) {
 }, true);
 
 AttachButton.addEventListener("click", function () {
-    if (AttachButton.disabled) return;
+    if (AttachButton.disabled || AttachButton.classList.contains("Empty")) return;
     AttachButton.classList.add("Pressed");
     AttachButton.blur();
     OpenPicker();
@@ -3829,6 +3848,10 @@ new ResizeObserver(function () {
     FittedWidth = width;
     KeepPlace(function () { Page.querySelectorAll(".ReplySnippet").forEach(FitSnippet); });
 }).observe(Page);
+
+ProfileDisplayName.addEventListener("input", DrawTypingPreview);
+document.getElementById("ProfileTypingText").addEventListener("input", DrawTypingPreview);
+SyncSend();
 
 onAuthStateChanged(Auth, function (user) {
     if (SignUpInProgress) return;
