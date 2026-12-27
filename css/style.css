@@ -896,7 +896,6 @@ html.MenuActive * {
 
 .Lightbox .Zoomed {
     cursor: zoom-out;
-    transform: scale(1.6);
 }
 
 button {
@@ -1570,3 +1569,44 @@ button:disabled {
 .Dot.Away { background: #e0a83a; }
 .PersonRow { display: flex; align-items: center; gap: 12px; padding: 4px 0; border: 0; background: none; color: inherit; text-align: left; }
 .PersonRow small { margin-left: auto; color: var(--Muted); }
+/* Updated layout */
+.Page { --PageSide: 24px; padding: 24px var(--PageSide) 16px; }
+.Item::before, .Item::after { inset: -8px calc(-1 * var(--PageSide)); }
+@media (max-width: 380px) { .Page { --PageSide: 16px; } }
+.Avatar { width: 40px; height: 40px; }
+.DisplayName { font-size: 14px; line-height: 17px; height: 17px; margin-bottom: 3px; }
+.Time { font-size: 12px; line-height: 17px; }
+.Text { font-size: 15px; line-height: 20px; }
+.Line, .Bullet { min-height: 20px; }
+.Bullet::before { top: 8px; }
+.Text.Jumbo { font-size: 36px; line-height: 46px; }
+.Text.Jumbo .Line { min-height: 46px; }
+.Reply { margin-left: 56px; }
+.ReplyText { font-size: 13px; line-height: 20px; }
+.ReplySnippet { text-overflow: clip; }
+.ReplySnippet.ReplyAttachment { text-overflow: ellipsis; }
+.Reply .Avatar { width: 18px; height: 18px; }
+.Connector { left: 19px; top: 9px; width: 29px; }
+.Item.Mentioned::before { background: #d48c0a17; box-shadow: inset 2px 0 0 #d97706; }
+.Item.Replying::before { background: #5865f217; box-shadow: inset 2px 0 0 #5865f2; }
+.Item::after { background: #5865f224; box-shadow: inset 2px 0 0 #5865f2; }
+.Photos { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: min(100%, 360px); margin-top: 4px; border-radius: 8px; overflow: hidden; }
+.Photos .Photo { width: 100%; max-width: none; aspect-ratio: 1; object-fit: cover; margin: 0; border-radius: 0; }
+.Photos .Photo:first-child:nth-last-child(3) { grid-column: span 2; aspect-ratio: 2; }
+.Composer { padding-top: 8px; }
+#Send svg { width: 18px; height: 18px; stroke-width: 2.667; }
+.Typing:not([hidden]) { display: flex; align-items: center; gap: 10px; }
+.Typing b { font-weight: 500; color: #d4d4d4; }
+.TypingDots { display: flex; gap: 3px; }
+.TypingDots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: TypingDot 1.2s infinite; }
+.TypingDots i:nth-child(2) { animation-delay: .2s; }
+.TypingDots i:nth-child(3) { animation-delay: .4s; }
+@keyframes TypingDot { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
+.DateLine.Today, .DateLine.Today::before, .DateLine.Today::after { color: #ff4545; border-color: #ff4545; animation: TodayFade 0s 10s forwards; }
+@keyframes TodayFade { to { color: #888; border-color: var(--thread-line); } }
+.Item.NewStart { position: relative; }
+.Item.NewStart .DisplayName::after { content: "New"; margin-left: auto; color: #ff4545; font-size: 12px; }
+.MenuShade { display: none; position: fixed; inset: 0; z-index: 29; touch-action: none; }
+html.MenuActive .MenuShade { display: block; }
+.Lightbox { touch-action: none; overscroll-behavior: none; user-select: none; -webkit-touch-callout: none; }
+.Lightbox img, .Lightbox video { touch-action: none; }

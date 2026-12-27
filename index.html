@@ -55,6 +55,7 @@
                     <div class="InputMirror" id="InputMirror" aria-hidden="true"></div>
                     <textarea class="Input" id="Input" rows="1" maxlength="10000" placeholder="Message" aria-label="Message" enterkeyhint="send" autocapitalize="sentences"></textarea>
                 </div>
+                <button class="Attach" id="Send" type="button" aria-label="Send message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12H6"/><path d="M3.1 5.43a1 1 0 0 1 1.28-1.35l17 7a1 1 0 0 1 0 1.84l-17 7a1 1 0 0 1-1.28-1.35l2.5-5.28a3 3 0 0 0 0-2.58z"/></svg></button>
             </div>
             <input type="file" id="File" accept="image/*" hidden>
         </div>
@@ -237,6 +238,11 @@
                         maxlength="32"
                         required
                     >
+                </div>
+
+                <div class="FormField">
+                    <label for="ProfileTypingText">Typing Text</label>
+                    <input id="ProfileTypingText" type="text" maxlength="20" placeholder="typing">
                 </div>
 
                 <p id="ProfileMessage" class="FormMessage" aria-live="polite"></p>

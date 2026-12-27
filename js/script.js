@@ -286,11 +286,24 @@ function DrawPopup() {
 
 function DrawPeople() {
     PeopleButton.textContent = Statuses.size + " online";
-    var names = TypingUids.map(function (uid) { return GetUser(uid).name; });
     KeepBottom(function () {
-        TypingLine.hidden = !names.length;
-        TypingLine.textContent = names.length > 3 ? "Several people are typing…"
-            : names.join(", ") + (names.length === 1 ? " is typing…" : " are typing…");
+        var count = TypingUids.length;
+        TypingLine.hidden = !count;
+        TypingLine.textContent = "";
+        if (!count) return;
+        var dots = Make("span", "TypingDots", "", TypingLine);
+        for (var i = 0; i < 3; i++) Make("i", "", "", dots);
+        var line = Make("span", "", "", TypingLine);
+        if (count > 3) {
+            line.textContent = "Several people are typing";
+            return;
+        }
+        TypingUids.forEach(function (uid, i) {
+            if (i) line.append(i === count - 1 ? " and " : ", ");
+            SetEmojiText(Make("b", "", "", line), GetUser(uid).name);
+        });
+        var word = count === 1 && (ProfileCache.get(TypingUids[0]) || {}).TypingText;
+        line.append((count === 1 ? " is " : " are ") + (word || "typing"));
     });
     DrawPopup();
 }
@@ -743,6 +756,8 @@ function DrawPreview(reply, id) {
         });
         var preview = ShownText(target).replace(/^> /gm, "").replace(/^- /gm, "");
         if (preview) {
+            preview = preview.replace(/\s*\n\s*/g, " ").trim();
+            snippet.Preview = preview;
             WriteInline(snippet, preview, true);
         } else if (target.hidden || target.images.length) {
             snippet.classList.add("ReplyAttachment");
@@ -761,9 +776,40 @@ function DrawPreview(reply, id) {
     reply.appendChild(row);
 }
 
+function MarkMention(item, replyTo) {
+    var target = replyTo ? Find(replyTo) : null;
+    item.classList.toggle("Mentioned", !!target && !!CurrentUser &&
+        target.uid === CurrentUser.uid && item.dataset.uid !== CurrentUser.uid);
+}
+
+function FitSnippet(snippet) {
+    if (!snippet || !snippet.Preview) return;
+    function draw(text) {
+        snippet.textContent = "";
+        WriteInline(snippet, text, true);
+    }
+    function fits() {
+        return snippet.scrollWidth <= snippet.clientWidth;
+    }
+    draw(snippet.Preview);
+    if (!snippet.clientWidth || fits() || /[*_~|\[]/.test(snippet.Preview)) return;
+    var characters = Array.from(snippet.Preview);
+    var low = 0;
+    var high = characters.length;
+    while (low < high) {
+        var middle = Math.ceil((low + high) / 2);
+        draw(characters.slice(0, middle).join("").trim() + "\u2026");
+        if (fits()) low = middle;
+        else high = middle - 1;
+    }
+    draw(characters.slice(0, low).join("").trim() + "\u2026");
+}
+
 function RefreshPreviews(id) {
     document.querySelectorAll('.Reply[data-target="' + CSS.escape(id) + '"]').forEach(function (reply) {
         DrawPreview(reply, id);
+        FitSnippet(reply.querySelector(".ReplySnippet"));
+        MarkMention(reply.closest(".Item"), id);
     });
 }
 
@@ -1015,7 +1061,7 @@ function SyncDateLines() {
                 var above = el.previousElementSibling;
                 if (!above || !above.classList.contains("DateLine")) {
                     var line = document.createElement("div");
-                    line.className = "DateLine";
+                    line.className = new Date(ById[el.dataset.id].created).toDateString() === new Date().toDateString() ? "DateLine Today" : "DateLine";
                     line.textContent = day;
                     Page.insertBefore(line, el);
                 }
@@ -1107,7 +1153,17 @@ function AddMessage(m, deferred) {
     main.appendChild(content);
     item.appendChild(main);
 
+    MarkMention(item, m.replyTo);
+
+    var photos = content.querySelectorAll(".Photo");
+    if (photos.length > 1) {
+        var grid = Make("div", "Photos", "");
+        content.insertBefore(grid, photos[0]);
+        photos.forEach(function (photo) { grid.appendChild(photo); });
+    }
+
     PlaceItem(item, m);
+    FitSnippet(item.querySelector(".ReplySnippet"));
     DrawGif(content, m);
     DrawYouTube(content, m);
 }
@@ -1337,6 +1393,9 @@ function DrawBar() {
     KeepBottom(function () {
         var target = ReplyingTo === null ? null : Find(ReplyingTo);
         ReplyBar.hidden = ReplyingTo === null && !Editing;
+        document.querySelectorAll(".Item.Replying").forEach(function (el) { el.classList.remove("Replying"); });
+        var marked = Editing ? Editing.id : ReplyingTo;
+        if (marked !== null && GetItem(marked)) GetItem(marked).classList.add("Replying");
         document.getElementById("BarText").textContent = Editing ? "Editing message" : "Replying to";
         document.getElementById("BarName").textContent =
             !Editing && target ? GetUser(target.uid).name : "";
@@ -1517,7 +1576,7 @@ function SaveEdit(id, text, previous) {
 function Send() {
     if (!CurrentUser || Input.disabled) return;
 
-    var text = Input.value.trim().replace(/(\n>[ \t]*)+$/, "").trim();
+    var text = Input.value.replace(/\u2005(?=[\p{L}\p{N}])/gu, " ").replace(/\u2005/g, "").trim().replace(/(\n>[ \t]*)+$/, "").trim();
     text = ReplaceShortcodes(text);
 
     if (text.length > MessageLengthLimit) {
@@ -1779,6 +1838,15 @@ Menu.addEventListener("touchmove", function (event) {
     event.stopPropagation();
 }, { passive: true });
 
+var MenuShade = Make("div", "MenuShade", "", document.body);
+MenuShade.addEventListener("click", function () { CloseMenu(); });
+MenuShade.addEventListener("wheel", function (e) { e.preventDefault(); }, { passive: false });
+MenuShade.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!Press || !Press.opened) CloseMenu();
+});
+
 function CloseMenu() {
     document.documentElement.classList.remove("MenuActive");
     Menu.hidden = true;
@@ -1919,6 +1987,11 @@ document.addEventListener("touchmove", function (e) {
     var dx = t.clientX - Press.x;
     var dy = t.clientY - Press.y;
 
+    if (IsKeyboardOpen()) {
+        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) CancelPress();
+        return;
+    }
+
     if (!Press.swiping) {
         if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearTimeout(PressTimer);
         if (dx > 10 && dx > Math.abs(dy) * 1.5) Press.swiping = true;
@@ -1953,7 +2026,12 @@ document.addEventListener("touchstart", function (e) {
 }, { passive: true, capture: true });
 
 document.addEventListener("touchmove", function (e) {
-    if (e.touches.length !== 1 || !e.cancelable) return;
+    if (!e.cancelable) return;
+    if (IsKeyboardOpen() && !(e.target.closest && e.target.closest(".EmojiSuggest"))) {
+        e.preventDefault();
+        return;
+    }
+    if (e.touches.length !== 1) return;
 
     var y = e.touches[0].clientY;
     var dy = y - TouchY;
@@ -1983,6 +2061,46 @@ Lightbox.className = "Lightbox";
 Lightbox.hidden = true;
 document.body.appendChild(Lightbox);
 
+var Zoom = { scale: 1, x: 0, y: 0 };
+var ZoomPointers = new Map();
+var ZoomMoved = false;
+var ZoomTravel = 0;
+
+function ResetZoom() {
+    Zoom = { scale: 1, x: 0, y: 0 };
+    ZoomPointers.clear();
+    ZoomMoved = false;
+}
+
+function ZoomTo(clientX, clientY, scale) {
+    scale = Math.max(1, Math.min(4, scale));
+    var ratio = scale / Zoom.scale;
+    var x = clientX - Lightbox.clientWidth / 2;
+    var y = clientY - Lightbox.clientHeight / 2;
+    Zoom.x = x - (x - Zoom.x) * ratio;
+    Zoom.y = y - (y - Zoom.y) * ratio;
+    Zoom.scale = scale;
+}
+
+function ApplyZoom(animate) {
+    var big = Lightbox.firstChild;
+    if (!big) return;
+    var maxX = Math.max(0, (big.offsetWidth * Zoom.scale - Lightbox.clientWidth) / 2);
+    var maxY = Math.max(0, (big.offsetHeight * Zoom.scale - Lightbox.clientHeight) / 2);
+    Zoom.x = Math.max(-maxX, Math.min(maxX, Zoom.x));
+    Zoom.y = Math.max(-maxY, Math.min(maxY, Zoom.y));
+    big.style.transition = animate ? "" : "none";
+    big.style.transform = "translate(" + Zoom.x + "px, " + Zoom.y + "px) scale(" + Zoom.scale + ")";
+    big.classList.toggle("Zoomed", Zoom.scale > 1);
+}
+
+function PinchState() {
+    var points = Array.from(ZoomPointers.values());
+    var a = points[0];
+    var b = points[1] || a;
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, spread: Math.hypot(a.x - b.x, a.y - b.y) };
+}
+
 function OpenLightbox(source) {
     var url = source.dataset.full || source.currentSrc || source.src;
 
@@ -2000,26 +2118,7 @@ function OpenLightbox(source) {
     big.src = url;
     big.draggable = false;
 
-    big.addEventListener("click", function (e) {
-        e.stopPropagation();
-
-        if (big.classList.contains("Zoomed")) {
-            big.classList.remove("Zoomed");
-
-            big.addEventListener("transitionend", function ResetZoomOrigin(event) {
-                if (event.propertyName !== "transform") return;
-                big.style.transformOrigin = "center center";
-                big.removeEventListener("transitionend", ResetZoomOrigin);
-            });
-        } else {
-            var rect = big.getBoundingClientRect();
-            var x = ((e.clientX - rect.left) / rect.width) * 100;
-            var y = ((e.clientY - rect.top) / rect.height) * 100;
-
-            big.style.transformOrigin = x + "% " + y + "%";
-            big.classList.add("Zoomed");
-        }
-    });
+    ResetZoom();
 
     Lightbox.textContent = "";
     Lightbox.appendChild(big);
@@ -2887,6 +2986,8 @@ function ResetProfileForm() {
     ProfileUsername.value = (CurrentProfile && CurrentProfile.Username) || "";
     ProfileDisplayName.value = (CurrentProfile && CurrentProfile.DisplayName) || "";
 
+    document.getElementById("ProfileTypingText").value = (CurrentProfile && CurrentProfile.TypingText) || "";
+
     SelectedAvatarUrl = "";
     ProfileAvatarFile.value = "";
 
@@ -3104,6 +3205,7 @@ function SaveProfile(e) {
     var user = CurrentUser;
     var username = ProfileUsername.value.trim().toLowerCase();
     var displayName = ProfileDisplayName.value.trim();
+    var typingText = document.getElementById("ProfileTypingText").value.trim();
     var avatarUrl = SelectedAvatarUrl || CurrentAvatarUrl;
     var problem = ValidateProfile(username, displayName);
 
@@ -3145,6 +3247,7 @@ function SaveProfile(e) {
                 transaction.update(profileRef, {
                     Username: username,
                     DisplayName: displayName,
+                    TypingText: typingText,
                     AvatarUrl: avatarUrl,
                     UpdatedAt: serverTimestamp()
                 });
@@ -3157,6 +3260,7 @@ function SaveProfile(e) {
             var profile = Object.assign({}, ProfileCache.get(user.uid), {
                 Username: username,
                 DisplayName: displayName,
+                TypingText: typingText,
                 AvatarUrl: avatarUrl,
                 Uid: user.uid
             });
@@ -3228,6 +3332,17 @@ function IsTouchDevice() {
     return window.matchMedia("(pointer: coarse)").matches;
 }
 
+var FullHeights = {};
+
+function IsKeyboardOpen() {
+    var viewport = window.visualViewport;
+    if (!viewport || !IsTouchDevice()) return false;
+    var side = window.innerWidth > window.innerHeight ? "Landscape" : "Portrait";
+    var height = viewport.height * viewport.scale;
+    FullHeights[side] = Math.max(FullHeights[side] || 0, height);
+    return document.activeElement === Input && FullHeights[side] - height > 150;
+}
+
 function OpenPicker() {
     if (IsTouchDevice()) {
         Input.blur();
@@ -3265,6 +3380,7 @@ function ClearPrediction() {
 function ApplyViewport() {
     ViewportFrame = 0;
     var viewport = window.visualViewport;
+    IsKeyboardOpen();
 
     if (!viewport) {
         ChatContainer.style.setProperty("--ViewportTop", "0px");
@@ -3549,7 +3665,7 @@ Page.addEventListener("keydown", function (e) {
 });
 
 document.addEventListener("pointerdown", function (e) {
-    if (!Menu.contains(e.target)) CloseMenu();
+    if (!Menu.contains(e.target) && e.target !== MenuShade) CloseMenu();
 });
 
 document.addEventListener("wheel", function () { PendingJump = null; }, { passive: true });
@@ -3575,7 +3691,52 @@ window.addEventListener("resize", function () {
 
 window.addEventListener("blur", CloseMenu);
 
-Lightbox.addEventListener("click", CloseLightbox);
+Lightbox.addEventListener("pointerdown", function (e) {
+    if (e.button !== 0) return;
+    if (!ZoomPointers.size) {
+        ZoomMoved = false;
+        ZoomTravel = 0;
+    }
+    ZoomPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+});
+
+Lightbox.addEventListener("pointermove", function (e) {
+    var point = ZoomPointers.get(e.pointerId);
+    if (!point) return;
+    var before = PinchState();
+    ZoomTravel += Math.hypot(e.clientX - point.x, e.clientY - point.y);
+    point.x = e.clientX;
+    point.y = e.clientY;
+    var after = PinchState();
+    if (ZoomPointers.size > 1 || ZoomTravel > 8) {
+        if (!ZoomMoved && e.pointerType === "mouse") Lightbox.setPointerCapture(e.pointerId);
+        ZoomMoved = true;
+    }
+    if (before.spread && after.spread) ZoomTo(before.x, before.y, Zoom.scale * after.spread / before.spread);
+    Zoom.x += after.x - before.x;
+    Zoom.y += after.y - before.y;
+    ApplyZoom(false);
+});
+
+["pointerup", "pointercancel"].forEach(function (type) {
+    document.addEventListener(type, function (e) { ZoomPointers.delete(e.pointerId); });
+});
+
+Lightbox.addEventListener("click", function (e) {
+    if (ZoomMoved) {
+        ZoomMoved = false;
+        return;
+    }
+    if (e.target === Lightbox) {
+        CloseLightbox();
+        return;
+    }
+    ZoomTo(e.clientX, e.clientY, Zoom.scale > 1 ? 1 : 1.6);
+    ApplyZoom(true);
+});
+["touchmove", "gesturestart"].forEach(function (type) {
+    Lightbox.addEventListener(type, function (e) { e.preventDefault(); }, { passive: false });
+});
 Lightbox.addEventListener("wheel", function (e) { e.preventDefault(); }, { passive: false });
 
 document.addEventListener("click", function (e) {
@@ -3641,6 +3802,33 @@ AvatarCropViewport.addEventListener("pointercancel", HandleCropPointerEnd);
 AvatarCropViewport.addEventListener("lostpointercapture", HandleCropPointerEnd);
 AvatarCropViewport.addEventListener("wheel", HandleCropWheel, { passive: false });
 AvatarCropViewport.addEventListener("keydown", HandleCropKey);
+
+Input.addEventListener("input", function (e) {
+    if (NativeEmoji || e.isComposing || e.inputType !== "insertText" || !e.data) return;
+    var found = e.data.match(EmojiPattern);
+    if (!found || found.join("") !== e.data || BareTextSymbols.indexOf(e.data) !== -1) return;
+    var caret = Input.selectionStart;
+    if (/^[ \u2005]/.test(Input.value.slice(caret))) return;
+    Input.setRangeText("\u2005", caret, caret, "end");
+    ResizeInput();
+});
+
+var SendButton = document.getElementById("Send");
+SendButton.addEventListener("mousedown", function (e) {
+    if (document.activeElement === Input) e.preventDefault();
+});
+SendButton.addEventListener("click", function () {
+    Send();
+    if (!IsTouchDevice()) FocusInput();
+});
+
+var FittedWidth = 0;
+new ResizeObserver(function () {
+    var width = Page.clientWidth;
+    if (!width || width === FittedWidth) return;
+    FittedWidth = width;
+    KeepPlace(function () { Page.querySelectorAll(".ReplySnippet").forEach(FitSnippet); });
+}).observe(Page);
 
 onAuthStateChanged(Auth, function (user) {
     if (SignUpInProgress) return;
