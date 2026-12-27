@@ -55,6 +55,7 @@
                     <div class="InputMirror" id="InputMirror" aria-hidden="true"></div>
                     <textarea class="Input" id="Input" rows="1" maxlength="10000" placeholder="Message" aria-label="Message" enterkeyhint="send" autocapitalize="sentences"></textarea>
                 </div>
+<button class="Attach" id="Send" type="button" aria-label="Send message"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12H6"/><path d="M3.1 5.43a1 1 0 0 1 1.28-1.35l17 7a1 1 0 0 1 0 1.84l-17 7a1 1 0 0 1-1.28-1.35l2.5-5.28a3 3 0 0 0 0-2.58z"/></svg></button>
             </div>
             <input type="file" id="File" accept="image/*" hidden>
         </div>
@@ -239,7 +240,16 @@
                     >
                 </div>
 
-                <p id="ProfileMessage" class="FormMessage" aria-live="polite"></p>
+                <div class="FormField">
+    <label for="ProfileTypingWord">Typing Word</label>
+    <input id="ProfileTypingWord" type="text" maxlength="20" placeholder="typing">
+    <div class="Typing">
+        <span class="TypingDots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span><b id="PreviewName"></b> is <span id="PreviewWord"></span></span>
+    </div>
+</div>
+
+<p id="ProfileMessage" class="FormMessage" aria-live="polite"></p>
 
                 <button id="SaveProfileButton" class="Button Primary FormButton" type="submit">Save Changes</button>
             </form>

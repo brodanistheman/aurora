@@ -219,6 +219,56 @@ function Make(tag, className, text, parent) {
     return el;
 }
 
+var SendButton = document.getElementById("Send");
+var ProfileTypingWord = document.getElementById("ProfileTypingWord");
+
+function SyncSend() {
+    SendButton.classList.toggle("Empty", Input.disabled || (!Input.value.trim() && !PendingImages.length));
+}
+SendButton.addEventListener("mousedown", function (e) {
+    if (document.activeElement === Input) e.preventDefault();
+});
+SendButton.addEventListener("click", function () {
+    Send();
+    if (!IsTouchDevice()) FocusInput();
+});
+
+function CleanTypingWord() {
+    return ProfileTypingWord.value.replace(/\s/g, "") || "typing";
+}
+function DrawTypingPreview() {
+    document.getElementById("PreviewName").textContent = ProfileDisplayName.value.trim() || "Display name";
+    document.getElementById("PreviewWord").textContent = CleanTypingWord();
+}
+ProfileTypingWord.addEventListener("input", DrawTypingPreview);
+ProfileDisplayName.addEventListener("input", DrawTypingPreview);
+
+function DrawTyping() {
+    TypingLine.innerHTML = '<span class="TypingDots" aria-hidden="true"><i></i><i></i><i></i></span><span></span>';
+    var line = TypingLine.lastChild;
+    if (TypingUids.length > 3) {
+        line.textContent = "Several people are typing";
+        return;
+    }
+    TypingUids.forEach(function (uid, i) {
+        var profile = ProfileCache.get(uid) || {};
+        if (i) line.append(", ");
+        SetEmojiText(Make("b", "", "", line), GetUser(uid).name);
+        line.append(" is " + (profile.TypingWord || "typing"));
+    });
+}
+
+function MarkStates() {
+    var marked = Editing ? Editing.id : ReplyingTo;
+    Page.querySelectorAll(".Item").forEach(function (item) {
+        var m = ById[item.dataset.id];
+        var target = m && m.replyTo ? Find(m.replyTo) : null;
+        item.classList.toggle("Replying", item.dataset.id === marked);
+        item.classList.toggle("Mentioned", !!target && !!CurrentUser &&
+            target.uid === CurrentUser.uid && m.uid !== CurrentUser.uid);
+    });
+}
+
 var PeopleButton = Make("button", "Button Secondary HeaderAction", "Online");
 PeopleButton.type = "button";
 document.querySelector(".ChatHeaderActions").prepend(PeopleButton);
@@ -286,11 +336,9 @@ function DrawPopup() {
 
 function DrawPeople() {
     PeopleButton.textContent = Statuses.size + " online";
-    var names = TypingUids.map(function (uid) { return GetUser(uid).name; });
     KeepBottom(function () {
-        TypingLine.hidden = !names.length;
-        TypingLine.textContent = names.length > 3 ? "Several people are typing…"
-            : names.join(", ") + (names.length === 1 ? " is typing…" : " are typing…");
+        TypingLine.hidden = !TypingUids.length;
+        if (TypingUids.length) DrawTyping();
     });
     DrawPopup();
 }
@@ -762,6 +810,7 @@ function DrawPreview(reply, id) {
 }
 
 function RefreshPreviews(id) {
+    MarkStates();
     document.querySelectorAll('.Reply[data-target="' + CSS.escape(id) + '"]').forEach(function (reply) {
         DrawPreview(reply, id);
     });
@@ -1015,7 +1064,7 @@ function SyncDateLines() {
                 var above = el.previousElementSibling;
                 if (!above || !above.classList.contains("DateLine")) {
                     var line = document.createElement("div");
-                    line.className = "DateLine";
+                    line.className = new Date(ById[el.dataset.id].created).toDateString() === new Date().toDateString() ? "DateLine Today" : "DateLine";
                     line.textContent = day;
                     Page.insertBefore(line, el);
                 }
@@ -1093,6 +1142,9 @@ function AddMessage(m, deferred) {
     content.appendChild(name);
     content.appendChild(text);
 
+    var gallery = content;
+    if (m.images.length > 1) gallery = Make("div", "Photos", "", content);
+
     m.images.forEach(function (url) {
         var photo = document.createElement("img");
         photo.className = "Photo";
@@ -1101,7 +1153,7 @@ function AddMessage(m, deferred) {
         TrackMedia(photo);
         photo.src = url;
         photo.alt = "";
-        content.appendChild(photo);
+        gallery.appendChild(photo);
     });
 
     main.appendChild(content);
@@ -1314,6 +1366,7 @@ function MeasureEmoji() {
 }
 
 function ResizeInput() {
+    SyncSend();
     KeepBottom(function () {
         Input.style.height = "auto";
         if (Input.scrollHeight) Input.style.height = Input.scrollHeight + "px";
@@ -1333,6 +1386,7 @@ function SyncAttach() {
 }
 
 function DrawBar() {
+    MarkStates();
     SyncAttach();
     KeepBottom(function () {
         var target = ReplyingTo === null ? null : Find(ReplyingTo);
@@ -1344,6 +1398,7 @@ function DrawBar() {
 }
 
 function DrawPending() {
+    SyncSend();
     KeepBottom(function () {
         PendingBar.textContent = "";
         PendingBar.hidden = !PendingImages.length;
@@ -2280,6 +2335,7 @@ function SetChatAvailable(available) {
     PeopleButton.disabled = !available;
     Input.disabled = !available;
     SyncAttach();
+    SyncSend();
 }
 
 function SetPresenceStatus(status) {
@@ -2892,6 +2948,8 @@ function ResetProfileForm() {
 
     CloseAvatarCrop();
     SetAvatarPreview(CurrentAvatarUrl);
+    ProfileTypingWord.value = (CurrentProfile && CurrentProfile.TypingWord) || "";
+    DrawTypingPreview();
 }
 
 function OpenSettings() {
@@ -3145,7 +3203,8 @@ function SaveProfile(e) {
                 transaction.update(profileRef, {
                     Username: username,
                     DisplayName: displayName,
-                    AvatarUrl: avatarUrl,
+                    TypingWord: CleanTypingWord(),
+AvatarUrl: avatarUrl,
                     UpdatedAt: serverTimestamp()
                 });
             });
@@ -3157,7 +3216,8 @@ function SaveProfile(e) {
             var profile = Object.assign({}, ProfileCache.get(user.uid), {
                 Username: username,
                 DisplayName: displayName,
-                AvatarUrl: avatarUrl,
+                TypingWord: CleanTypingWord(),
+AvatarUrl: avatarUrl,
                 Uid: user.uid
             });
 
