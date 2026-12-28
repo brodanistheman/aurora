@@ -210,6 +210,7 @@ var TypingRef = null;
 var TypingTimer = null;
 var Unseen = 0;
 var DividerSeen = true;
+var UnreadId = null;
 
 function Make(tag, className, text, parent) {
     var el = document.createElement(tag);
@@ -357,18 +358,29 @@ function SyncJump() {
 }
 
 function ClearDivider() {
-    var old = Page.querySelector(".NewStart");
-    if (old) old.classList.remove("NewStart");
+    UnreadId = null;
+    PlaceNewLine();
+}
+
+function PlaceNewLine() {
+    var line = Page.querySelector(".NewLine");
+    var item = UnreadId && GetItem(UnreadId);
+    if (!item) {
+        if (line) line.remove();
+        return;
+    }
+    if (!line) line = Make("div", "DateLine NewLine", "New");
+    if (line.nextElementSibling !== item) Page.insertBefore(line, item);
 }
 
 function NoteArrival(id) {
     var item = GetItem(id);
     if (!item || item !== Page.lastElementChild || item.dataset.uid === CurrentUser.uid) return;
     if (Stuck && !document.hidden) return;
-    if (DividerSeen || !Page.querySelector(".NewStart")) {
-        ClearDivider();
-        item.classList.add("NewStart");
+    if (DividerSeen || !UnreadId) {
+        UnreadId = id;
         DividerSeen = false;
+        PlaceNewLine();
     }
     if (!Stuck) Unseen++;
     SyncJump();
@@ -1045,6 +1057,10 @@ function DayLabel(item) {
 }
 
 function SyncDateLines() {
+    // Take the "New" line out so it doesn't get treated as a date line.
+    var newLine = Page.querySelector(".NewLine");
+    if (newLine) newLine.remove();
+
     var previousDay = null;
     var el = Page.firstElementChild;
 
@@ -1071,6 +1087,8 @@ function SyncDateLines() {
 
         el = next;
     }
+
+    PlaceNewLine();
 }
 
 function PlaceItem(item, m) {
@@ -1223,6 +1241,11 @@ function MessageGone(id) {
 function RemoveMessage(id, deleted) {
     var item = GetItem(id);
     if (MenuItem && MenuItem === item) CloseMenu();
+    if (item && id === UnreadId) {
+        var below = item.nextElementSibling;
+        while (below && !below.classList.contains("Item")) below = below.nextElementSibling;
+        UnreadId = below ? below.dataset.id : null;
+    }
     if (item) item.remove();
     delete ById[id];
     SyncDateLines();
@@ -2370,6 +2393,7 @@ function StopChat() {
     BootWaits = null;
     BootFinishing = false;
     Page.textContent = "";
+    UnreadId = null;
 
     ReplyingTo = null;
     Editing = null;

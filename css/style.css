@@ -1556,8 +1556,6 @@ button:disabled {
 .Pending { display: flex; gap: 8px; overflow-x: auto; }
 .PendingTile { flex: 0 1 auto; min-width: 0; padding: 0; border: 0; background: none; }
 .JumpButton { position: absolute; right: 0; bottom: calc(100% + 8px); height: 34px; }
-.Item.NewStart { margin-top: 16px; border-top: 1px solid #ff4545; padding-top: 16px; }
-.Item.NewStart:not(.HasReply) .Connector { display: none; }
 .Popup { position: fixed; inset: 0; z-index: 15; display: flex; padding: 16px; background: #000c; }
 .PopupCard { width: 100%; max-width: 320px; max-height: 100%; margin: auto; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; background: var(--Surface); border: 1px solid var(--Border); }
 .PopupCard > * { flex-shrink: 0; }
@@ -1604,8 +1602,6 @@ button:disabled {
 @keyframes TypingDot { 0%, 60%, 100% { opacity: .3; } 30% { opacity: 1; } }
 .DateLine.Today, .DateLine.Today::before, .DateLine.Today::after { color: #ff4545; border-color: #ff4545; animation: TodayFade 0s 10s forwards; }
 @keyframes TodayFade { to { color: #888; border-color: var(--thread-line); } }
-.Item.NewStart { position: relative; }
-.Item.NewStart .DisplayName::after { content: "New"; margin-left: auto; color: #ff4545; font-size: 12px; }
 .MenuShade { display: none; position: fixed; inset: 0; z-index: 29; touch-action: none; }
 html.MenuActive .MenuShade { display: block; }
 .Lightbox { touch-action: none; overscroll-behavior: none; user-select: none; -webkit-touch-callout: none; }
@@ -1614,3 +1610,4 @@ html.MenuActive .MenuShade { display: block; }
 .Attach.Empty { pointer-events: none; cursor: default; }
 .TypingPreview { margin: 0; color: var(--Muted); font-size: 12px; line-height: 20px; overflow-wrap: anywhere; }
 .TypingPreview b { font-weight: 500; color: var(--Text); }
+.DateLine.NewLine, .DateLine.NewLine::before, .DateLine.NewLine::after { color: #ff4545; border-color: #ff4545; }
